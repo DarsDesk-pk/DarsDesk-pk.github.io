@@ -1,0 +1,39 @@
+{
+  "id": "./",
+  "name": "DarsDesk",
+  "short_name": "DarsDesk",
+  "description": "Smart Campus Management. Built for Modern Academies.",
+  "start_url": "./?mode=app",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "prefer_related_applications": false,
+  "background_color": "#081834",
+  "theme_color": "#0B2247",
+  "icons": [
+    {
+      "src": "assets/darsdesk-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/darsdesk-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/darsdesk-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/darsdesk-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
