@@ -4964,6 +4964,13 @@
               <label class="block text-xs font-semibold text-slate-700 mb-1">Roll No (Optional)</label>
               <input id="add-stu-roll" placeholder="Optional" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
             </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Gender (For Boys/Girls Events)</label>
+              <select id="add-stu-gender" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 font-semibold">
+                <option value="Male">Boy (Male)</option>
+                <option value="Female">Girl (Female)</option>
+              </select>
+            </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
@@ -5034,6 +5041,7 @@
       e.preventDefault();
       const name = document.getElementById('add-stu-name').value.trim();
       const rollNo = document.getElementById('add-stu-roll').value.trim();
+      const gender = document.getElementById('add-stu-gender')?.value || 'Male';
       const phone = document.getElementById('add-stu-phone').value.trim();
       const pkStuPhone = validatePakistaniPhone(phone);
       if (!pkStuPhone.valid) {
@@ -5066,7 +5074,7 @@
       const id = 'STU-2026-' + String(state.students.length + 11);
       const email = name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@student.darsdesk.pk';
       state.students.push({
-        id, name, phone, feeDiscount, username: stuUsername, password: customStuPassword, email, classId, rollNo, prevInstitute,
+        id, name, phone, gender, feeDiscount, username: stuUsername, password: customStuPassword, email, classId, rollNo, prevInstitute, eventCharges: [],
         session: '6-Month RTS Term (Jul – Dec 2026)',
         guardian,
         subjects,
@@ -5102,6 +5110,197 @@
         }
       });
       return { totalBilled, totalPaid, totalPending };
+    }
+
+    function getStudentEventChargeTotals(stu) {
+      const list = (stu && Array.isArray(stu.eventCharges)) ? stu.eventCharges : [];
+      let paidTotal = 0, unpaidTotal = 0, waivedCount = 0;
+      list.forEach(c => {
+        const amt = Math.max(0, Number(c.amount) || 0);
+        if (c.status === 'Paid') paidTotal += amt;
+        else if (c.status === 'Waived') waivedCount++;
+        else unpaidTotal += amt;
+      });
+      return { items: list, paidTotal, unpaidTotal, waivedCount };
+    }
+
+    function openAddEventChargeModal() {
+      if (!isStrictAdminRole()) {
+        showToast('Only Institute Admin can add events or test fees.', 'error');
+        return;
+      }
+      const testSys = typeof getTestSystemName === 'function' ? getTestSystemName() : 'RTS';
+      openModal(`
+        <form onsubmit="submitBulkEventCharge(event)" class="p-5 sm:p-6 space-y-4 max-h-[88vh] overflow-y-auto">
+          <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h3 class="font-extrabold text-[#002F6C] text-base">🎉 Add Event / Annual Fund / ${escapeHtml(testSys)} Fee</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Shown separately on Student Fee Challans (never mixed into Monthly Tuition Fee).</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 font-bold">✕</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Event / Fee Title</label>
+              <input id="evt-chg-title" required placeholder="e.g., Sports Day, Eid Milad-un-Nabi, Annual Fund" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Category</label>
+              <select id="evt-chg-category" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50">
+                <option value="event">🎉 Event / Annual Fund</option>
+                <option value="test">📝 ${escapeHtml(testSys)} / Test System Fee</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Amount (PKR)</label>
+              <input id="evt-chg-amount" type="number" min="0" required placeholder="e.g., 500" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Apply To (Boys / Girls)</label>
+              <select id="evt-chg-gender" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50">
+                <option value="ALL">All Students (Boys &amp; Girls)</option>
+                <option value="Male">Boys Only (Male)</option>
+                <option value="Female">Girls Only (Female)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-700">Select Classes (or Whole Institute)</label>
+              <label class="inline-flex items-center gap-1.5 text-xs font-bold text-[#004799] cursor-pointer">
+                <input type="checkbox" checked onchange="document.querySelectorAll('input[name=\'evt-chg-class\']').forEach(b => b.checked = this.checked)" />
+                Whole Institute (All Classes)
+              </label>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              ${CLASS_CATALOG.map(c => `
+                <label class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold cursor-pointer">
+                  <input type="checkbox" name="evt-chg-class" value="${escapeHtml(c)}" checked />
+                  <span class="truncate">${escapeHtml(c)}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Cancel</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#004799] hover:bg-[#003575] text-white text-xs font-extrabold shadow-sm">Apply to Selected Students</button>
+          </div>
+
+          ${(() => {
+            const map = {};
+            (state.students || []).forEach(st => {
+              (st.eventCharges || []).forEach(c => {
+                const key = (c.title || '').trim();
+                if (!key) return;
+                if (!map[key]) map[key] = { title: key, amount: c.amount, count: 0 };
+                map[key].count++;
+              });
+            });
+            const list = Object.values(map);
+            if (!list.length) return '';
+            return `
+              <div class="pt-4 border-t border-slate-200 space-y-2">
+                <div class="text-xs font-extrabold text-rose-800">🗑️ Active Events / Funds (Delete from All Students)</div>
+                <div class="space-y-1.5 max-h-36 overflow-y-auto">
+                  ${list.map(ev => `
+                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-rose-50/70 border border-rose-200 text-xs">
+                      <div class="min-w-0">
+                        <span class="font-bold text-slate-900 truncate">${escapeHtml(ev.title)}</span>
+                        <span class="text-[11px] text-slate-600 ml-1.5">(${formatPKR(ev.amount)} • ${ev.count} students)</span>
+                      </div>
+                      <button type="button" onclick="deleteBulkEventChargeByTitle('${escapeHtml(ev.title).replace(/'/g, "\'")}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold shrink-0">🗑️ Delete All</button>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          })()}
+        </form>
+      `);
+    }
+
+    function deleteBulkEventChargeByTitle(title) {
+      if (!isStrictAdminRole()) {
+        showToast('Only Institute Admin can delete events.', 'error');
+        return;
+      }
+      let removed = 0;
+      (state.students || []).forEach(stu => {
+        if (!Array.isArray(stu.eventCharges)) return;
+        const before = stu.eventCharges.length;
+        stu.eventCharges = stu.eventCharges.filter(c => (c.title || '').trim() !== title);
+        if (stu.eventCharges.length < before) removed++;
+      });
+      saveState();
+      render();
+      openAddEventChargeModal();
+      showToast(`"${title}" deleted from ${removed} student(s).`);
+    }
+
+    function submitBulkEventCharge(e) {
+      e.preventDefault();
+      if (!isStrictAdminRole()) return;
+      const title = (document.getElementById('evt-chg-title')?.value || '').trim();
+      const category = document.getElementById('evt-chg-category')?.value || 'event';
+      const amount = Math.max(0, Number(document.getElementById('evt-chg-amount')?.value) || 0);
+      const genderFilter = document.getElementById('evt-chg-gender')?.value || 'ALL';
+      const selectedClasses = Array.from(document.querySelectorAll('input[name="evt-chg-class"]:checked')).map(el => el.value);
+      if (!title || selectedClasses.length === 0) {
+        showToast('Please enter a title and select at least one class.', 'error');
+        return;
+      }
+      let count = 0;
+      const now = Date.now();
+      (state.students || []).forEach((stu, idx) => {
+        if (!selectedClasses.includes(stu.classId)) return;
+        const stuGender = stu.gender || 'Male';
+        if (genderFilter !== 'ALL' && stuGender !== genderFilter) return;
+        if (!Array.isArray(stu.eventCharges)) stu.eventCharges = [];
+        stu.eventCharges.unshift({
+          id: 'CHG-' + now + '-' + idx,
+          title,
+          category,
+          amount,
+          status: 'Unpaid',
+          createdAt: now
+        });
+        count++;
+      });
+      if (count === 0) {
+        showToast('No matching students found for selected class/gender.', 'error');
+        return;
+      }
+      saveState();
+      closeModal();
+      render();
+      showToast(`"${title}" (${formatPKR(amount)}) applied to ${count} student(s)!`);
+    }
+
+    function updateStudentEventChargeStatus(studentId, chargeId, newStatus) {
+      if (!isStrictAdminRole()) return;
+      const stu = (state.students || []).find(s => s.id === studentId);
+      if (!stu || !Array.isArray(stu.eventCharges)) return;
+      const chg = stu.eventCharges.find(c => c.id === chargeId);
+      if (!chg) return;
+      chg.status = newStatus;
+      saveState();
+      render();
+      openStudentFeeManagerModal(studentId);
+      showToast(`${chg.title}: marked ${newStatus}`);
+    }
+
+    function deleteStudentEventCharge(studentId, chargeId) {
+      if (!isStrictAdminRole()) return;
+      const stu = (state.students || []).find(s => s.id === studentId);
+      if (!stu || !Array.isArray(stu.eventCharges)) return;
+      stu.eventCharges = stu.eventCharges.filter(c => c.id !== chargeId);
+      saveState();
+      render();
+      openStudentFeeManagerModal(studentId);
+      showToast('Event / charge removed.');
     }
 
     function onEditStuFeeMonthChange(studentId) {
@@ -5169,6 +5368,13 @@
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Roll No (Optional)</label>
               <input id="edit-stu-roll" value="${escapeHtml(stu.rollNo || '')}" placeholder="Optional" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Gender (For Boys/Girls Events)</label>
+              <select id="edit-stu-gender" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 font-semibold">
+                <option value="Male" ${(stu.gender || 'Male') === 'Male' ? 'selected' : ''}>Boy (Male)</option>
+                <option value="Female" ${stu.gender === 'Female' ? 'selected' : ''}>Girl (Female)</option>
+              </select>
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
@@ -5305,6 +5511,7 @@
       }
       stu.name = name;
       stu.rollNo = rollNo;
+      stu.gender = document.getElementById('edit-stu-gender')?.value || stu.gender || 'Male';
       stu.phone = phone;
       stu.username = editStuUsername;
       stu.password = editStuPassword;
@@ -6517,18 +6724,36 @@
             </div>
           ` : ''}
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            ${activePlans.map(p => `
-              <div class="saas-3d-card rounded-2xl p-5 border-2 border-slate-200 flex flex-col justify-between space-y-4">
-                <div>
-                  <span class="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-extrabold">${escapeHtml(p.badge || p.cycle)}</span>
-                  <h3 class="text-lg font-extrabold text-slate-900 mt-2">${escapeHtml(p.name)}</h3>
-                  <div class="text-2xl font-extrabold text-[#004799] font-mono mt-1">${formatPKR(p.price)}</div>
-                  <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(p.cycle)} (${p.durationDays} Days Access)</div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            ${activePlans.map((p, pIdx) => {
+              const offPct = Math.max(0, Math.min(99, Number(p.discountPercent) || 0));
+              const actualPrice = Number(p.actualPrice) > 0 ? Number(p.actualPrice) : Number(p.price) || 0;
+              const finalPrice = offPct > 0 ? Math.round(actualPrice * (1 - offPct / 100)) : (Number(p.price) || actualPrice);
+              const tagText = (p.discountTag && String(p.discountTag).trim()) ? p.discountTag : (offPct > 0 ? `${offPct}% OFF` : (p.badge || p.cycle));
+              const isFeatured = pIdx === 1 || offPct >= 50;
+              return `
+              <div class="relative rounded-3xl p-6 border-2 ${isFeatured ? 'border-amber-400 bg-gradient-to-b from-slate-900 via-zinc-900 to-slate-950 text-white shadow-2xl' : 'border-slate-200 bg-white text-slate-900 shadow-lg'} flex flex-col justify-between space-y-5 overflow-hidden">
+                ${offPct > 0 ? `
+                  <div class="absolute top-3 right-3 px-3 py-1 rounded-full bg-gradient-to-r from-rose-500 to-amber-500 text-white text-[11px] font-black tracking-wide shadow-md">
+                    🔥 ${escapeHtml(tagText)}
+                  </div>
+                ` : `
+                  <div class="inline-flex self-start px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-extrabold">${escapeHtml(tagText)}</div>
+                `}
+                <div class="pt-3 space-y-2">
+                  <div class="text-[11px] font-extrabold uppercase tracking-wider ${isFeatured ? 'text-amber-300' : 'text-[#004799]'}">${escapeHtml(p.cycle)}</div>
+                  <h3 class="text-xl font-black">${escapeHtml(p.name)}</h3>
+                  <div class="pt-1">
+                    ${offPct > 0 ? `<div class="text-sm font-mono line-through ${isFeatured ? 'text-zinc-400' : 'text-slate-400'}">${formatPKR(actualPrice)}</div>` : ''}
+                    <div class="text-3xl font-black font-mono ${isFeatured ? 'text-amber-300' : 'text-[#004799]'} mt-0.5">${formatPKR(finalPrice)}</div>
+                    ${offPct > 0 ? `<div class="inline-block mt-1.5 px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold ${isFeatured ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">Save ${formatPKR(Math.max(0, actualPrice - finalPrice))} (${offPct}% OFF)</div>` : ''}
+                  </div>
+                  <div class="text-xs ${isFeatured ? 'text-zinc-300' : 'text-slate-500'} pt-1">✓ ${p.durationDays} Days Full Portal Access<br/>✓ Multi-Role Admin, Teachers &amp; Students<br/>✓ Cloud Sync, PDF &amp; WhatsApp Alerts</div>
                 </div>
-                <button type="button" onclick="const sel=document.getElementById('sub-buy-plan-id'); if(sel){sel.value='${p.id}';} document.getElementById('sub-buy-trx-id')?.focus();" class="w-full py-2.5 rounded-xl bg-[#004799] hover:bg-[#003575] text-white text-xs font-extrabold">Select Plan</button>
+                <button type="button" onclick="const sel=document.getElementById('sub-buy-plan-id'); if(sel){sel.value='${p.id}';} document.getElementById('sub-buy-trx-id')?.focus();" class="w-full py-3 rounded-2xl ${isFeatured ? 'bg-amber-400 hover:bg-amber-300 text-zinc-950' : 'bg-[#004799] hover:bg-[#003575] text-white'} text-xs font-black shadow-md transition">Select ${escapeHtml(p.name)} →</button>
               </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
 
           <form onsubmit="submitInstituteSubscriptionPurchase(event, '${inst.id}')" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
@@ -6606,16 +6831,52 @@
                 <span class="text-xs font-extrabold text-slate-900">Subscription Plans (Edit Prices Live)</span>
                 <button type="button" onclick="addCreatorSubPlan()" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">+ Add Plan</button>
               </div>
-              <div class="space-y-2">
-                ${(cfg.plans || []).map((p, idx) => `
-                  <div class="grid grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <input type="text" id="plan-name-${idx}" value="${escapeHtml(p.name)}" placeholder="Plan Name" class="col-span-4 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
-                    <input type="text" id="plan-cycle-${idx}" value="${escapeHtml(p.cycle)}" placeholder="Cycle" class="col-span-2 px-2 py-1.5 rounded-lg border border-slate-300 text-xs" />
-                    <input type="number" id="plan-price-${idx}" value="${Number(p.price) || 0}" placeholder="PKR" class="col-span-3 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-mono font-bold" />
-                    <input type="number" id="plan-days-${idx}" value="${Number(p.durationDays) || 30}" placeholder="Days" class="col-span-2 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-mono" />
-                    <button type="button" onclick="deleteCreatorSubPlan(${idx})" class="col-span-1 text-rose-600 font-bold text-xs">✕</button>
+              <div class="space-y-3">
+                ${(cfg.plans || []).map((p, idx) => {
+                  const actualP = Number(p.actualPrice) > 0 ? Number(p.actualPrice) : (Number(p.price) || 0);
+                  const offP = Math.max(0, Math.min(99, Number(p.discountPercent) || 0));
+                  const finalP = offP > 0 ? Math.round(actualP * (1 - offP / 100)) : (Number(p.price) || 0);
+                  return `
+                  <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div class="grid grid-cols-12 gap-2 items-center">
+                      <div class="col-span-12 sm:col-span-4">
+                        <label class="block text-[10px] font-bold text-slate-500">Plan Name (e.g. Monthly Pro)</label>
+                        <input type="text" id="plan-name-${idx}" value="${escapeHtml(p.name)}" placeholder="Monthly Pro" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-white" />
+                      </div>
+                      <div class="col-span-4 sm:col-span-2">
+                        <label class="block text-[10px] font-bold text-slate-500">Cycle</label>
+                        <input type="text" id="plan-cycle-${idx}" value="${escapeHtml(p.cycle)}" placeholder="Monthly" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                      </div>
+                      <div class="col-span-4 sm:col-span-2">
+                        <label class="block text-[10px] font-bold text-slate-500">Actual (PKR)</label>
+                        <input type="number" id="plan-actual-${idx}" value="${actualP}" oninput="recalcCreatorPlanDiscount(${idx})" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-mono font-bold bg-white" />
+                      </div>
+                      <div class="col-span-4 sm:col-span-2">
+                        <label class="block text-[10px] font-bold text-rose-600">% OFF</label>
+                        <input type="number" id="plan-off-${idx}" min="0" max="99" value="${offP}" oninput="recalcCreatorPlanDiscount(${idx})" class="w-full px-2 py-1.5 rounded-lg border border-rose-300 text-xs font-mono font-extrabold text-rose-700 bg-white" />
+                      </div>
+                      <div class="col-span-6 sm:col-span-1">
+                        <label class="block text-[10px] font-bold text-slate-500">Days</label>
+                        <input type="number" id="plan-days-${idx}" value="${Number(p.durationDays) || 30}" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+                      </div>
+                      <div class="col-span-6 sm:col-span-1 text-right pt-3">
+                        <button type="button" onclick="deleteCreatorSubPlan(${idx})" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 font-bold text-xs">✕</button>
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200">
+                      <div class="flex flex-wrap items-center gap-1">
+                        <span class="text-[10px] font-bold text-slate-500 mr-1">Quick % OFF:</span>
+                        ${[0, 25, 30, 50, 70].map(pct => `<button type="button" onclick="setCreatorPlanOffPct(${idx}, ${pct})" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${pct === 0 ? 'bg-slate-200 text-slate-700' : 'bg-rose-100 hover:bg-rose-200 text-rose-800'}">${pct === 0 ? 'No Off' : pct + '% OFF'}</button>`).join('')}
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <input type="text" id="plan-tag-${idx}" value="${escapeHtml(p.discountTag || (offP > 0 ? offP + '% OFF' : ''))}" placeholder="Top Tag (e.g. 50% OFF)" class="w-32 px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-[11px] font-extrabold text-amber-900" />
+                        <span id="plan-final-preview-${idx}" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-black font-mono">Final: ${formatPKR(finalP)}</span>
+                        <input type="hidden" id="plan-price-${idx}" value="${finalP}" />
+                      </div>
+                    </div>
                   </div>
-                `).join('')}
+                  `;
+                }).join('')}
               </div>
             </div>
 
@@ -6625,6 +6886,28 @@
           </form>
         </div>
       `);
+    }
+
+    function recalcCreatorPlanDiscount(idx) {
+      const actual = Math.max(0, Number(document.getElementById(`plan-actual-${idx}`)?.value) || 0);
+      const off = Math.max(0, Math.min(99, Number(document.getElementById(`plan-off-${idx}`)?.value) || 0));
+      const finalP = off > 0 ? Math.round(actual * (1 - off / 100)) : actual;
+      const priceEl = document.getElementById(`plan-price-${idx}`);
+      const prevEl = document.getElementById(`plan-final-preview-${idx}`);
+      const tagEl = document.getElementById(`plan-tag-${idx}`);
+      if (priceEl) priceEl.value = finalP;
+      if (prevEl) prevEl.textContent = `Final: ${formatPKR(finalP)}`;
+      if (tagEl && (!tagEl.value || /^\d+%\s*OFF$/i.test(tagEl.value.trim()))) {
+        tagEl.value = off > 0 ? `${off}% OFF` : '';
+      }
+    }
+
+    function setCreatorPlanOffPct(idx, pct) {
+      const offEl = document.getElementById(`plan-off-${idx}`);
+      const tagEl = document.getElementById(`plan-tag-${idx}`);
+      if (offEl) offEl.value = pct;
+      if (tagEl) tagEl.value = pct > 0 ? `${pct}% OFF` : '';
+      recalcCreatorPlanDiscount(idx);
     }
 
     function addCreatorSubPlan() {
@@ -6652,13 +6935,22 @@
       const chks = typeof document !== 'undefined' && document.querySelectorAll ? Array.from(document.querySelectorAll('.cfg-sub-inst-chk')) : [];
       cfg.selectedInstituteIds = chks.filter(c => c.checked).map(c => c.value);
 
-      cfg.plans = (cfg.plans || []).map((p, idx) => ({
-        ...p,
-        name: (document.getElementById(`plan-name-${idx}`)?.value || p.name).trim(),
-        cycle: (document.getElementById(`plan-cycle-${idx}`)?.value || p.cycle).trim(),
-        price: Math.max(0, Number(document.getElementById(`plan-price-${idx}`)?.value ?? p.price)),
-        durationDays: Math.max(1, Number(document.getElementById(`plan-days-${idx}`)?.value ?? p.durationDays))
-      }));
+      cfg.plans = (cfg.plans || []).map((p, idx) => {
+        const actualPrice = Math.max(0, Number(document.getElementById(`plan-actual-${idx}`)?.value ?? p.actualPrice ?? p.price));
+        const discountPercent = Math.max(0, Math.min(99, Number(document.getElementById(`plan-off-${idx}`)?.value ?? p.discountPercent ?? 0)));
+        const finalPrice = discountPercent > 0 ? Math.round(actualPrice * (1 - discountPercent / 100)) : actualPrice;
+        const discountTag = (document.getElementById(`plan-tag-${idx}`)?.value || '').trim();
+        return {
+          ...p,
+          name: (document.getElementById(`plan-name-${idx}`)?.value || p.name).trim(),
+          cycle: (document.getElementById(`plan-cycle-${idx}`)?.value || p.cycle).trim(),
+          actualPrice,
+          discountPercent,
+          discountTag,
+          price: finalPrice,
+          durationDays: Math.max(1, Number(document.getElementById(`plan-days-${idx}`)?.value ?? p.durationDays))
+        };
+      });
 
       saveSaasRegistry();
       closeModal();
@@ -8986,6 +9278,34 @@
               `;
             }).join('')}
           </div>
+
+          <div class="pt-3 border-t-2 border-indigo-100 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h4 class="font-extrabold text-xs text-indigo-950">🎉 Separate ${escapeHtml(typeof getTestSystemName === 'function' ? getTestSystemName() : 'RTS')} &amp; Event / Annual Funds</h4>
+                <p class="text-[11px] text-slate-500">Shown separately on Fee Challan. Mark <strong>Paid</strong>, <strong>Unpaid</strong>, or <strong>Waived (Free)</strong> for concession.</p>
+              </div>
+              <button type="button" onclick="openAddEventChargeModal()" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">+ Add Event / Fund</button>
+            </div>
+            ${(() => {
+              const evList = Array.isArray(stu.eventCharges) ? stu.eventCharges : [];
+              if (!evList.length) return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 text-center">No separate events or test fees assigned to this student yet.</div>';
+              return evList.map(c => `
+                <div class="p-3 rounded-xl border border-indigo-200 bg-indigo-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-xs text-slate-900">${escapeHtml(c.title)} <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${c.status === 'Paid' ? 'bg-emerald-100 text-emerald-800' : c.status === 'Waived' ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800'}">${c.status === 'Waived' ? 'Waived (Free)' : escapeHtml(c.status)}</span></div>
+                    <div class="text-[11px] text-slate-600 mt-0.5">${c.category === 'test' ? 'Test System Fee' : 'Event / Annual Fund'} • Amount: <strong>${formatPKR(c.amount)}</strong></div>
+                  </div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <button type="button" onclick="updateStudentEventChargeStatus('${stu.id}', '${c.id}', 'Paid')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${c.status === 'Paid' ? 'bg-emerald-600 text-white' : 'bg-white border border-emerald-300 text-emerald-700'}">Paid</button>
+                    <button type="button" onclick="updateStudentEventChargeStatus('${stu.id}', '${c.id}', 'Unpaid')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${c.status === 'Unpaid' ? 'bg-rose-600 text-white' : 'bg-white border border-rose-300 text-rose-700'}">Unpaid</button>
+                    <button type="button" onclick="updateStudentEventChargeStatus('${stu.id}', '${c.id}', 'Waived')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${c.status === 'Waived' ? 'bg-sky-600 text-white' : 'bg-white border border-sky-300 text-sky-700'}">Waived (Free)</button>
+                    <button type="button" onclick="deleteStudentEventCharge('${stu.id}', '${c.id}')" class="px-2 py-1 rounded-lg bg-white border border-rose-200 text-rose-600 text-[11px] font-bold">🗑️</button>
+                  </div>
+                </div>
+              `).join('');
+            })()}
+          </div>
         </div>
       `);
       if (window.lucide) lucide.createIcons();
@@ -9058,6 +9378,7 @@
                     return `<option value="${c}" ${state.adminClassFilter === c ? 'selected' : ''}>${c} (${cnt})</option>`;
                   }).join('')}
                 </select>
+                <button onclick="openAddEventChargeModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">🎉 Add Event / Test Fee</button>
                 <button onclick="openAddStudentModal()" class="px-4 py-2 rounded-xl bg-[#22C55E] hover:bg-emerald-600 text-white text-xs font-bold">+ Add New Student</button>
               </div>
             </div>
@@ -10798,6 +11119,8 @@
       const grossTuition = Number(item.tuition || stu.fees.monthlyFee || item.total || 0);
       const rtsFee = Number(item.rtsFee || 0);
       const eventFee = Number(item.eventFee || 0);
+      const evCharges = Array.isArray(stu.eventCharges) ? stu.eventCharges : [];
+      const evUnpaidTotal = evCharges.reduce((acc, c) => acc + (c.status === 'Unpaid' ? (Number(c.amount) || 0) : 0), 0);
       const netPayable = Math.max(0, Number(item.total || grossTuition));
       const paidAmt = item.status === 'Paid' ? Math.max(netPayable, Number(item.paid) || netPayable) : (Number(item.paid) || 0);
       const balanceDue = Math.max(0, netPayable - paidAmt);
@@ -10883,9 +11206,24 @@
                   <td style="padding:5px 8px;text-align:right;font-family:monospace;border-bottom:1px solid #E2E8F0;color:#047857;font-weight:800;">- ${formatPKR(discount)}</td>
                 </tr>` : ''}
                 <tr style="background:#F8FAFC;font-weight:800;">
-                  <td style="padding:6px 8px;border-bottom:1px solid #CBD5E1;">Payable Within Due Date</td>
+                  <td style="padding:6px 8px;border-bottom:1px solid #CBD5E1;">Monthly Tuition Payable</td>
                   <td style="padding:6px 8px;text-align:right;font-family:monospace;border-bottom:1px solid #CBD5E1;">${formatPKR(netPayable)}</td>
                 </tr>
+                ${evCharges.length ? `
+                <tr style="background:#EEF2FF;">
+                  <td colspan="2" style="padding:5px 8px;border-bottom:1px solid #CBD5E1;font-size:9.5px;font-weight:800;color:#312E81;">SEPARATE TEST SYSTEM &amp; EVENT / ANNUAL FUNDS</td>
+                </tr>
+                ${evCharges.map(c => `
+                <tr>
+                  <td style="padding:4px 8px;border-bottom:1px solid #E2E8F0;">${escapeHtml(c.title)} <span style="font-size:8.5px;font-weight:800;padding:1px 5px;border-radius:4px;background:${c.status === 'Paid' ? '#ECFDF5;color:#047857' : c.status === 'Waived' ? '#E0F2FE;color:#0369A1' : '#FFF1F2;color:#BE123C'};">${c.status === 'Waived' ? 'WAIVED / FREE' : escapeHtml(String(c.status || 'Unpaid').toUpperCase())}</span></td>
+                  <td style="padding:4px 8px;text-align:right;font-family:monospace;border-bottom:1px solid #E2E8F0;">${c.status === 'Waived' ? 'PKR 0' : formatPKR(c.amount)}</td>
+                </tr>`).join('')}
+                ${evUnpaidTotal > 0 ? `
+                <tr style="background:#FFFBEB;font-weight:800;">
+                  <td style="padding:5px 8px;border-bottom:1px solid #CBD5E1;color:#92400E;">Separate Events / Test Due</td>
+                  <td style="padding:5px 8px;text-align:right;font-family:monospace;border-bottom:1px solid #CBD5E1;color:#92400E;">${formatPKR(evUnpaidTotal)}</td>
+                </tr>` : ''}
+                ` : ''}
                 ${paidAmt > 0 ? `
                 <tr>
                   <td style="padding:5px 8px;border-bottom:1px solid #E2E8F0;color:#047857;">Amount Paid</td>
