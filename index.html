@@ -727,10 +727,10 @@
           instituteNoticeTitle: '',
           instituteNoticeSubtitle: '',
           instituteNoticeStyle: 'blue',
-          academyName: isPrimary ? "The Achiever's Academy" : ((instObj && instObj.name) || 'Institute Portal'),
-          academyTagline: isPrimary ? 'Everyone Is An Achiever' : ((instObj && instObj.campus) || 'Academic Management Portal'),
-          academyAddress: isPrimary ? 'Haider Campus, Kareem Park, Lahore' : ((instObj && instObj.campus) || ''),
-          academyPhone: isPrimary ? '0323-7235498' : ((instObj && (instObj.phone || instObj.adminPhone)) || ''),
+          academyName: (instObj && instObj.name) || (isPrimary ? "The Achiever's Academy" : 'DarsDesk Institute'),
+          academyTagline: (instObj && instObj.campus) || (isPrimary ? 'Everyone Is An Achiever' : 'Academic Management Portal'),
+          academyAddress: (instObj && instObj.campus) || (isPrimary ? 'Haider Campus, Kareem Park, Lahore' : ''),
+          academyPhone: (instObj && (instObj.phone || instObj.adminPhone)) || (isPrimary ? '0323-7235498' : ''),
           customLogoDataUrl: '',
           themePreset: 'royal-blue'
         }
@@ -979,19 +979,7 @@
         targetState.siteSettings = {};
       }
       const ss = targetState.siteSettings;
-      if (typeof ACADEMY_LOGO_SRC !== 'undefined' && ss.customLogoDataUrl === ACADEMY_LOGO_SRC) {
-        ss.customLogoDataUrl = '';
-      }
-      try {
-        const primaryRaw = localStorage.getItem(STORAGE_KEY);
-        if (primaryRaw) {
-          const primaryParsed = JSON.parse(primaryRaw);
-          const primaryCustomLogo = primaryParsed && primaryParsed.siteSettings && primaryParsed.siteSettings.customLogoDataUrl;
-          if (primaryCustomLogo && ss.customLogoDataUrl === primaryCustomLogo) {
-            ss.customLogoDataUrl = '';
-          }
-        }
-      } catch (e) {}
+      // Each institute keeps whatever customLogoDataUrl its own admin uploads
       if (!ss.academyName || ss.academyName === "The Achiever's Academy") {
         ss.academyName = (instObj && instObj.name) || 'Institute Portal';
       }
@@ -2865,13 +2853,10 @@
 
     function getAcademyLogoSrc() {
       const s = getSiteSettings();
-      const isPrimary = isPrimaryAchieversInstitute();
       if (s.customLogoDataUrl && String(s.customLogoDataUrl).startsWith('data:image/')) {
-        if (isPrimary || s.customLogoDataUrl !== ACADEMY_LOGO_SRC) {
-          return s.customLogoDataUrl;
-        }
+        return s.customLogoDataUrl;
       }
-      if (isPrimary) return ACADEMY_LOGO_SRC;
+      if (activeInstituteId === DEFAULT_INST_ID) return ACADEMY_LOGO_SRC;
       const pal = getThemePalette(s.themePreset);
       return buildNeutralInstituteLogoSvg(s.academyName || 'Institute', pal.swatchA || '#1E293B', pal.accentHex || '#FBBF24');
     }
@@ -2952,7 +2937,7 @@
         const useCreatorBrand = isMainPublicLogin || isCreatorRole;
         document.title = useCreatorBrand
           ? 'DarsDesk'
-          : `${s.academyName || "The Achiever's Academy"} — DarsDesk`;
+          : `${s.academyName || "DarsDesk"} — DarsDesk`;
         // Always keep App Icon, Favicon & Preloader locked to DarsDesk (CREATOR_LOGO_SRC)
         const favicon = document.querySelector('link[rel="icon"]');
         if (favicon) favicon.setAttribute('href', CREATOR_LOGO_SRC);
@@ -7946,7 +7931,7 @@
     function printClassTimetable(classId) {
       const rows = (state.timetable || []).filter(x => x.classId === classId);
       const siteCfg = getSiteSettings();
-      const instName = escapeHtml((siteCfg.academyName || "The Achiever's Academy").toUpperCase());
+      const instName = escapeHtml((siteCfg.academyName || "DarsDesk").toUpperCase());
       const instTagline = siteCfg.academyTagline ? `<p style="margin:1px 0 0;font-size:11px;color:#64748b;">${escapeHtml(siteCfg.academyTagline)}</p>` : '';
       const html = `
         <div style="font-family:Inter,Arial,sans-serif;padding:24px;color:#0f172a;">
@@ -8540,7 +8525,7 @@
               <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-[#FFD100]/20 text-[#FFD100] border border-[#FFD100]/40 text-[11px] font-semibold mb-2">
                 <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> ADMIN CONTROL PANEL
               </div>
-              <h2 class="text-xl font-extrabold text-[#FFD100]">${escapeHtml(getActiveInstitute()?.name || "The Achiever's Academy")} — Central Admin</h2>
+              <h2 class="text-xl font-extrabold text-[#FFD100]">${escapeHtml(getActiveInstitute()?.name || "DarsDesk")} — Central Admin</h2>
               <p class="text-xs text-blue-100 mt-1">Click any card below to manage Students (class-wise), Teachers (QR &amp; Date/Time Override), 2026 Books, or Audit Log.</p>
             </div>
             <div class="flex flex-wrap gap-2.5">
@@ -10470,7 +10455,8 @@
     }
 
     function handleSiteLogoUpload(event) {
-      const file = event?.target?.files?.[0];
+      const inputEl = event?.target;
+      const file = inputEl?.files?.[0];
       if (!file) return;
       if (!file.type || !file.type.startsWith('image/')) {
         showToast('Please select a valid image file (PNG, JPG, WebP).', 'error');
@@ -10495,14 +10481,25 @@
           saveState();
           applySiteSettingsToDOM();
           render();
+          if (inputEl) inputEl.value = '';
           showToast('Website logo updated successfully!');
         };
         img.onerror = function() {
+          if (inputEl) inputEl.value = '';
           showToast('Could not process selected image.', 'error');
         };
         img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
+    }
+
+    function removeSiteCustomLogo() {
+      const s = ensureSiteSettings();
+      s.customLogoDataUrl = '';
+      saveState();
+      applySiteSettingsToDOM();
+      render();
+      showToast('Custom logo removed.');
     }
 
     function setCustomSiteTheme(primaryHex, accentHex) {
@@ -10612,7 +10609,7 @@
               <div style="display:flex;align-items:center;gap:10px;">
                 <img src="${logoSrc}" alt="Logo" style="width:42px;height:42px;border-radius:50%;background:#FFFFFF;padding:2px;object-fit:contain;border:2px solid ${pal.accentHex};" />
                 <div>
-                  <div style="font-size:13px;font-weight:900;letter-spacing:0.4px;color:${pal.accentHex};">${escapeHtml(s.academyName || "The Achiever's Academy")}</div>
+                  <div style="font-size:13px;font-weight:900;letter-spacing:0.4px;color:${pal.accentHex};">${escapeHtml(s.academyName || "DarsDesk")}</div>
                   ${s.academyTagline ? `<div style="font-size:9px;color:#E2E8F0;margin-top:1px;">${escapeHtml(s.academyTagline)}</div>` : ''}
                   <div style="font-size:8.5px;color:#CBD5E1;margin-top:1px;">${escapeHtml(s.campusAddress || '')} ${s.campusPhone ? '• ' + escapeHtml(s.campusPhone) : ''}</div>
                 </div>
@@ -11520,7 +11517,7 @@
                   <img src="${logoSrc}" alt="Academy Logo" class="w-full h-full object-contain rounded-full" />
                 </div>
                 <h1 class="text-xl sm:text-2xl font-extrabold tracking-wide" style="color: ${pal.accentHex};">
-                  ${escapeHtml((siteCfg.academyName || dedicatedInst.name || "The Achiever's Academy").toUpperCase())}
+                  ${escapeHtml((siteCfg.academyName || dedicatedInst.name || "DarsDesk").toUpperCase())}
                 </h1>
                 ${siteCfg.academyTagline ? `<p class="text-[11px] font-semibold text-white/80 mt-1">${escapeHtml(siteCfg.academyTagline)}</p>` : ''}
               </div>
@@ -13122,7 +13119,7 @@
           <div class="pb-3 border-b-2 border-[#002F6C] flex items-center gap-3">
             <img src="${logoSrc}" class="w-12 h-12 rounded-lg object-contain" />
             <div>
-              <h1 class="text-lg font-extrabold text-[#002F6C]">${escapeHtml((siteCfg.academyName || "THE ACHIEVER'S ACADEMY").toUpperCase())} — TEACHER RECORD ARCHIVE</h1>
+              <h1 class="text-lg font-extrabold text-[#002F6C]">${escapeHtml((siteCfg.academyName || "DARSDESK").toUpperCase())} — TEACHER RECORD ARCHIVE</h1>
               <p class="text-xs text-slate-500">Teacher: ${escapeHtml(tch.name)} (${escapeHtml(tch.phone || '-')}) • Period: ${escapeHtml(targetYm)} • Saved: ${getLocalTodayISO()}</p>
             </div>
           </div>
@@ -13168,7 +13165,7 @@
           <div class="pb-3 border-b-2 border-[#002F6C] flex items-center gap-3">
             <img src="${logoSrc}" class="w-12 h-12 rounded-lg object-contain" />
             <div>
-              <h1 class="text-lg font-extrabold text-[#002F6C]">${escapeHtml((siteCfg.academyName || "THE ACHIEVER'S ACADEMY").toUpperCase())} — STUDENT MONTHLY RECORD</h1>
+              <h1 class="text-lg font-extrabold text-[#002F6C]">${escapeHtml((siteCfg.academyName || "DARSDESK").toUpperCase())} — STUDENT MONTHLY RECORD</h1>
               <p class="text-xs text-slate-500">Student: ${escapeHtml(stu.name)} • Class: ${escapeHtml(stu.classId || '-')} • Phone: ${escapeHtml(stu.phone || '-')} • Period: ${escapeHtml(targetYm)}</p>
             </div>
           </div>
@@ -13271,7 +13268,7 @@
             <div class="flex items-center gap-3">
               <div class="w-12 h-12 rounded-2xl bg-[#002F6C] text-amber-300 flex items-center justify-center font-extrabold text-xl">ℹ️</div>
               <div>
-                <h3 class="font-extrabold text-lg text-[#002F6C]">About ${escapeHtml(siteCfg.academyName || "The Achiever's Academy")} Admin Panel</h3>
+                <h3 class="font-extrabold text-lg text-[#002F6C]">About ${escapeHtml(siteCfg.academyName || "DarsDesk")} Admin Panel</h3>
                 <p class="text-xs text-slate-500">${escapeHtml(siteCfg.academyName || 'Institute')} — Dedicated Cloud Management Portal</p>
               </div>
             </div>
@@ -13404,7 +13401,7 @@
 
     function renderLeaveApplicationView(role, entity) {
       const siteCfg = getSiteSettings();
-      const academyName = siteCfg.academyName || "The Achiever's Academy";
+      const academyName = siteCfg.academyName || "DarsDesk";
       const apps = (state.leaveApplications || []).filter(a => a.applicantId === entity?.id && a.applicantRole === role);
       const today = getLocalTodayISO();
       return `
@@ -13703,7 +13700,7 @@
                 </div>
                 ${!state.desktopSidebarCollapsed ? `
                   <div class="leading-tight truncate">
-                    <div class="font-bold text-sm truncate" style="color: ${isSuperAdmin ? '#FCD34D' : pal.accentHex};">${isSuperAdmin ? 'Creator Authority' : escapeHtml(siteCfg.academyName || "The Achiever's Academy")}</div>
+                    <div class="font-bold text-sm truncate" style="color: ${isSuperAdmin ? '#FCD34D' : pal.accentHex};">${isSuperAdmin ? 'Creator Authority' : escapeHtml(siteCfg.academyName || "DarsDesk")}</div>
                     <div class="text-[10px] uppercase tracking-wider font-semibold" style="color: ${isSuperAdmin ? '#FDE68A' : '#86EFAC'};">${isSuperAdmin ? 'Master Control' : isAdmin ? 'Admin Control' : isTeacher ? 'Teacher Portal' : 'Student Portal'}</div>
                   </div>
                 ` : ''}
@@ -15292,7 +15289,7 @@ function buildStudentAiReply(student, rawQuery) {
           <div class="pb-3 border-b-2 border-[#002F6C] flex items-center gap-3">
             <img src="${logoSrc}" class="w-12 h-12 rounded-lg object-contain" />
             <div>
-              <h1 class="text-lg font-extrabold text-[#002F6C]">${escapeHtml((siteCfg.academyName || "THE ACHIEVER'S ACADEMY").toUpperCase())} — EXPENSE &amp; LOSS REPORT</h1>
+              <h1 class="text-lg font-extrabold text-[#002F6C]">${escapeHtml((siteCfg.academyName || "DARSDESK").toUpperCase())} — EXPENSE &amp; LOSS REPORT</h1>
               <p class="text-xs text-slate-500">Period: ${escapeHtml(pl.monthLabel)} • Generated via Achi AI • Date: ${getLocalTodayISO()}</p>
             </div>
           </div>
