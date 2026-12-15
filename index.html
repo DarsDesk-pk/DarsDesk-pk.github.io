@@ -982,6 +982,16 @@
       if (typeof ACADEMY_LOGO_SRC !== 'undefined' && ss.customLogoDataUrl === ACADEMY_LOGO_SRC) {
         ss.customLogoDataUrl = '';
       }
+      try {
+        const primaryRaw = localStorage.getItem(STORAGE_KEY);
+        if (primaryRaw) {
+          const primaryParsed = JSON.parse(primaryRaw);
+          const primaryCustomLogo = primaryParsed && primaryParsed.siteSettings && primaryParsed.siteSettings.customLogoDataUrl;
+          if (primaryCustomLogo && ss.customLogoDataUrl === primaryCustomLogo) {
+            ss.customLogoDataUrl = '';
+          }
+        }
+      } catch (e) {}
       if (!ss.academyName || ss.academyName === "The Achiever's Academy") {
         ss.academyName = (instObj && instObj.name) || 'Institute Portal';
       }

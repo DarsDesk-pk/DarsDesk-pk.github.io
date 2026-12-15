@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darsdesk-v1';
+const CACHE_NAME = 'darsdesk-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -29,9 +29,10 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const isNav = event.request.mode === 'navigate' || (event.request.url || '').endsWith('.html');
   event.respondWith(
-    fetch(event.request).catch(() =>
-      caches.match(event.request).then((cached) => cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined))
+    fetch(isNav ? new Request(event.request, { cache: 'no-store' }) : event.request).catch(() =>
+      caches.match(event.request).then((cached) => cached || (isNav ? caches.match('./index.html') : undefined))
     )
   );
 });
