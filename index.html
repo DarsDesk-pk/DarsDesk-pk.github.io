@@ -671,18 +671,19 @@
       });
     }
 
-    function getDefaultState() {
-      const stuEventsA = {
-        1: { rtsFee: 0, eventName: 'Annual Sports Gala', eventFee: 1200 },
-        3: { rtsFee: 1500, eventName: 'RTS Orientation & Mock', eventFee: 0 },
-        6: { rtsFee: 1500, eventName: 'RTS Round 1 Fee', eventFee: 0 },
-        8: { rtsFee: 1500, eventName: 'RTS Round 2 + Science Trip', eventFee: 2500 },
-        10: { rtsFee: 1500, eventName: 'RTS Round 3 + Winter Study Trip', eventFee: 2000 }
-      };
+    function getDefaultState(targetInstId = null) {
+      const resolvedInstId = targetInstId || (typeof activeInstituteId !== 'undefined' ? activeInstituteId : 'INST-ACHIEVERS');
+      const isPrimary = resolvedInstId === 'INST-ACHIEVERS' || resolvedInstId === 'achievers_academy' || resolvedInstId === 'default';
+      const instObj = (!isPrimary && typeof saasRegistry !== 'undefined' && saasRegistry && Array.isArray(saasRegistry.institutes))
+        ? saasRegistry.institutes.find(i => i.id === resolvedInstId)
+        : null;
 
       return {
+        _instId: resolvedInstId,
         currentUser: null,
-        adminCredentials: { phone: '03707259003', password: '11220011' },
+        adminCredentials: isPrimary
+          ? { phone: '03707259003', password: '11220011' }
+          : { phone: (instObj && instObj.adminPhone) || '', password: (instObj && instObj.adminPassword) || '' },
         activeTab: 'rts',
         sidebarOpen: false,
         desktopSidebarCollapsed: false,
@@ -726,8 +727,10 @@
           instituteNoticeTitle: '',
           instituteNoticeSubtitle: '',
           instituteNoticeStyle: 'blue',
-          academyName: "The Achiever's Academy",
-          academyTagline: 'Everyone Is An Achiever',
+          academyName: isPrimary ? "The Achiever's Academy" : ((instObj && instObj.name) || 'Institute Portal'),
+          academyTagline: isPrimary ? 'Everyone Is An Achiever' : ((instObj && instObj.campus) || 'Academic Management Portal'),
+          academyAddress: isPrimary ? 'Haider Campus, Kareem Park, Lahore' : ((instObj && instObj.campus) || ''),
+          academyPhone: isPrimary ? '0323-7235498' : ((instObj && (instObj.phone || instObj.adminPhone)) || ''),
           customLogoDataUrl: '',
           themePreset: 'royal-blue'
         }
@@ -851,7 +854,12 @@
     }
 
     function getActiveInstitute() {
-      return saasRegistry.institutes.find(i => i.id === activeInstituteId) || saasRegistry.institutes[0];
+      const found = (saasRegistry.institutes || []).find(i => i.id === activeInstituteId);
+      if (found) return found;
+      if (!activeInstituteId || activeInstituteId === DEFAULT_INST_ID) {
+        return (saasRegistry.institutes || [])[0] || null;
+      }
+      return null;
     }
 
     function saveSaasRegistry(syncCloud = true) {
@@ -960,14 +968,44 @@
       return !getInstituteBlockStatus(inst, role).blocked;
     }
 
+    function sanitizeTenantSiteSettings(targetId, targetState) {
+      if (!targetState || typeof targetState !== 'object') return;
+      const isPrimary = !targetId || targetId === DEFAULT_INST_ID || targetId === 'achievers_academy' || targetId === 'default';
+      if (isPrimary) return;
+      const instObj = (typeof saasRegistry !== 'undefined' && saasRegistry && Array.isArray(saasRegistry.institutes))
+        ? saasRegistry.institutes.find(i => i.id === targetId)
+        : null;
+      if (!targetState.siteSettings || typeof targetState.siteSettings !== 'object') {
+        targetState.siteSettings = {};
+      }
+      const ss = targetState.siteSettings;
+      if (typeof ACADEMY_LOGO_SRC !== 'undefined' && ss.customLogoDataUrl === ACADEMY_LOGO_SRC) {
+        ss.customLogoDataUrl = '';
+      }
+      if (!ss.academyName || ss.academyName === "The Achiever's Academy") {
+        ss.academyName = (instObj && instObj.name) || 'Institute Portal';
+      }
+      if (!ss.academyTagline || ss.academyTagline === 'Everyone Is An Achiever') {
+        ss.academyTagline = (instObj && instObj.campus) || 'Academic Management Portal';
+      }
+      if (!ss.academyAddress || ss.academyAddress === 'Haider Campus, Kareem Park, Lahore') {
+        ss.academyAddress = (instObj && instObj.campus) || '';
+      }
+      if (!ss.academyPhone || ss.academyPhone === '0323-7235498') {
+        ss.academyPhone = (instObj && (instObj.phone || instObj.adminPhone)) || '';
+      }
+    }
+
     function loadState(instIdOverride) {
-      const targetId = instIdOverride || activeInstituteId;
+      const targetId = instIdOverride || activeInstituteId || DEFAULT_INST_ID;
       const key = getInstituteStorageKey(targetId);
       try {
         const raw = localStorage.getItem(key);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && parsed.teachers && parsed.students && parsed.rtsTests) {
+            parsed._instId = targetId;
+            sanitizeTenantSiteSettings(targetId, parsed);
             if (parsed.currentUser) {
               const lastAt = Number(parsed.currentUser.lastActiveAt || parsed.currentUser.loginAt) || 0;
               if (!lastAt || (Date.now() - lastAt >= SESSION_TIMEOUT_MS)) {
@@ -980,7 +1018,7 @@
           }
         }
       } catch (e) {}
-      return getDefaultState();
+      return getDefaultState(targetId);
     }
 
     let state = loadState();
@@ -1027,8 +1065,10 @@
 
     let unsubscribeInstSnapshot = null;
 
-    function applyCloudPayload(data) {
+    function applyCloudPayload(data, expectedInstId = null) {
       if (!data) return;
+      if (expectedInstId && expectedInstId !== activeInstituteId) return;
+      state._instId = activeInstituteId;
       if (Array.isArray(data.teachers)) state.teachers = data.teachers;
       if (Array.isArray(data.students)) state.students = data.students;
       if (Array.isArray(data.rtsRounds)) {
@@ -1052,6 +1092,7 @@
       if (data.siteSettings && typeof data.siteSettings === 'object') {
         state.siteSettings = { ...(state.siteSettings || {}), ...data.siteSettings };
       }
+      sanitizeTenantSiteSettings(activeInstituteId, state);
       try {
         localStorage.setItem(getInstituteStorageKey(activeInstituteId), JSON.stringify(state));
       } catch (e) {}
@@ -1064,15 +1105,19 @@
         try { unsubscribeInstSnapshot(); } catch (e) {}
         unsubscribeInstSnapshot = null;
       }
-      const docRef = fbDb.collection('academies').doc(getInstituteDocId(instId));
+      const listenerInstId = instId || DEFAULT_INST_ID;
+      const docRef = fbDb.collection('academies').doc(getInstituteDocId(listenerInstId));
       unsubscribeInstSnapshot = docRef.onSnapshot((snap) => {
+        if (listenerInstId !== activeInstituteId) return;
         cloudSyncStatus = 'live';
         if (snap.exists) {
-          applyCloudPayload(snap.data());
-        } else {
+          applyCloudPayload(snap.data(), listenerInstId);
+        } else if (state && state._instId === listenerInstId) {
+          sanitizeTenantSiteSettings(listenerInstId, state);
           docRef.set(getSharedCloudPayload()).catch(() => {});
         }
       }, (err) => {
+        if (listenerInstId !== activeInstituteId) return;
         cloudSyncStatus = 'local';
         render();
       });
@@ -1080,12 +1125,27 @@
 
     function switchActiveInstitute(instId) {
       if (!instId) instId = DEFAULT_INST_ID;
+      if (typeof unsubscribeInstSnapshot === 'function') {
+        try { unsubscribeInstSnapshot(); } catch (e) {}
+        unsubscribeInstSnapshot = null;
+      }
       activeInstituteId = instId;
       try { localStorage.setItem(SAAS_ACTIVE_INST_KEY, instId); } catch (e) {}
       const inst = getActiveInstitute();
       state = loadState(instId);
+      state._instId = instId;
       if (inst) {
         state.adminCredentials = { phone: inst.adminPhone, password: inst.adminPassword };
+        sanitizeTenantSiteSettings(instId, state);
+      }
+      if (typeof aiChatState !== 'undefined' && aiChatState) {
+        aiChatState.messages = [];
+        aiChatState.lastUserKey = '';
+        aiChatState.memory = { lastTeacherId: null, lastStudentId: null, lastTopic: null };
+        aiChatState.pendingTeacherRound = null;
+        aiChatState.pendingTeacherStudentQuery = null;
+        aiChatState.pendingAdminStudentQuery = null;
+        aiChatState.pendingAdminFlow = null;
       }
       attachInstituteFirestoreListener(instId);
     }
@@ -1178,6 +1238,7 @@
               if (d.superAdminCredentials && d.superAdminCredentials.phone !== '03707259003' && d.superAdminCredentials.phone !== '12345678') saasRegistry.superAdminCredentials = d.superAdminCredentials;
               if (Array.isArray(d.saasRevenue)) saasRegistry.saasRevenue = d.saasRevenue;
               saasRegistry = normalizeSaasRegistry(saasRegistry);
+              if (typeof sanitizeTenantSiteSettings === 'function') sanitizeTenantSiteSettings(activeInstituteId, state);
               try { localStorage.setItem(SAAS_REGISTRY_KEY, JSON.stringify(saasRegistry)); } catch (e) {}
               render();
             }
@@ -1362,6 +1423,9 @@
     }
 
     function saveState(syncCloud = true) {
+      if (state._instId && state._instId !== activeInstituteId) return;
+      state._instId = activeInstituteId;
+      sanitizeTenantSiteSettings(activeInstituteId, state);
       stampStateEntryTimestamps(state);
       try {
         localStorage.setItem(getInstituteStorageKey(activeInstituteId), JSON.stringify(state));
@@ -2357,7 +2421,7 @@
     }
 
     function resetDemoData() {
-      state = getDefaultState();
+      state = getDefaultState(activeInstituteId);
       saveState();
       render();
       showToast('Demo data reset to defaults');
@@ -2791,10 +2855,13 @@
 
     function getAcademyLogoSrc() {
       const s = getSiteSettings();
+      const isPrimary = isPrimaryAchieversInstitute();
       if (s.customLogoDataUrl && String(s.customLogoDataUrl).startsWith('data:image/')) {
-        return s.customLogoDataUrl;
+        if (isPrimary || s.customLogoDataUrl !== ACADEMY_LOGO_SRC) {
+          return s.customLogoDataUrl;
+        }
       }
-      if (isPrimaryAchieversInstitute()) return ACADEMY_LOGO_SRC;
+      if (isPrimary) return ACADEMY_LOGO_SRC;
       const pal = getThemePalette(s.themePreset);
       return buildNeutralInstituteLogoSvg(s.academyName || 'Institute', pal.swatchA || '#1E293B', pal.accentHex || '#FBBF24');
     }
@@ -2876,7 +2943,7 @@
         document.title = useCreatorBrand
           ? 'DarsDesk'
           : `${s.academyName || "The Achiever's Academy"} — DarsDesk`;
-        // Always keep App Icon, Favicon & Preloader locked to Yahya E-School (CREATOR_LOGO_SRC)
+        // Always keep App Icon, Favicon & Preloader locked to DarsDesk (CREATOR_LOGO_SRC)
         const favicon = document.querySelector('link[rel="icon"]');
         if (favicon) favicon.setAttribute('href', CREATOR_LOGO_SRC);
         const preloaderImg = document.querySelector('#academy-preloader img');
@@ -4809,7 +4876,7 @@
         return;
       }
       const id = 'STU-2026-' + String(state.students.length + 11);
-      const email = name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@student.achievers.edu.pk';
+      const email = name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@student.darsdesk.pk';
       state.students.push({
         id, name, phone, feeDiscount, username: stuUsername, password: customStuPassword, email, classId, rollNo, prevInstitute,
         session: '6-Month RTS Term (Jul – Dec 2026)',
@@ -5262,7 +5329,7 @@
         return;
       }
       const id = 'TCH-' + (101 + state.teachers.length + Math.floor(Math.random() * 90));
-      const email = name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@achievers.edu.pk';
+      const email = name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@darsdesk.pk';
       const newTch = {
         id, telId: getTeacherTelId({ id }), qrToken: `ACHIEVERS-TEACHER:${id}`, name, phone, username, password: customPassword, email, designation,
         campus: 'Haider Campus, Kareem Park, Lahore',
@@ -5797,21 +5864,25 @@
           createdAt: getLocalTodayISO()
         };
         saasRegistry.institutes.push(newInst);
-        const freshState = getDefaultState();
+        const freshState = getDefaultState(newId);
+        freshState._instId = newId;
         freshState.adminCredentials = { phone: adminPhone, password: adminPassword };
-        if (freshState.siteSettings) {
-          freshState.siteSettings.academyName = name;
-          freshState.siteSettings.academyTagline = campus || 'Academic Management Portal';
-          freshState.siteSettings.academyAddress = campus || '';
-          freshState.siteSettings.academyPhone = adminPhone || '';
-          freshState.siteSettings.customLogoDataUrl = '';
-        }
+        freshState.siteSettings = {
+          ...(freshState.siteSettings || {}),
+          academyName: name,
+          academyTagline: campus || 'Academic Management Portal',
+          academyAddress: campus || '',
+          academyPhone: adminPhone || '',
+          customLogoDataUrl: ''
+        };
         try { localStorage.setItem(getInstituteStorageKey(newId), JSON.stringify(freshState)); } catch (err) {}
         if (fbDb) {
           try {
             fbDb.collection('academies').doc(getInstituteDocId(newId)).set({
               teachers: [], students: [], rtsRounds: freshState.rtsRounds, rtsTests: {}, rtsMarks: {},
-              deletedRecords: [], adminCredentials: freshState.adminCredentials, academyAccounts: [],
+              deletedRecords: [], galleryPhotos: [], academyAccounts: [], timetable: [],
+              whatsappAlertLog: [], subscriptions: [],
+              adminCredentials: freshState.adminCredentials,
               siteSettings: freshState.siteSettings, updatedAt: Date.now()
             }).catch(() => {});
           } catch (err) {}
@@ -6925,7 +6996,7 @@
         brandTitle: 'Creator Master Control Center',
         brandSubtitle: 'Manage institute portals, Admin credentials, global timers, broadcasts, and platform controls.',
         supportWhatsApp: '0370-7259003',
-        supportEmail: 'support@yahyaeschool.app',
+        supportEmail: 'support@darsdesk.pk',
         maintenanceMode: false,
         maintenanceMessage: 'Platform is undergoing scheduled maintenance. Please check back shortly.',
         allowCustomLogo: true,
@@ -7136,7 +7207,7 @@
           <div class="flex items-start gap-3">
             <div class="w-9 h-9 rounded-xl ${styles.iconBg} flex items-center justify-center shrink-0 text-base font-bold">${styles.icon}</div>
             <div>
-              <div class="text-sm font-extrabold">${escapeHtml(n.title || 'Important Notice from Yahya E-School')}</div>
+              <div class="text-sm font-extrabold">${escapeHtml(n.title || 'Important Notice from DarsDesk')}</div>
               ${n.message ? `<div class="text-xs mt-0.5 leading-relaxed">${escapeHtml(n.message)}</div>` : ''}
             </div>
           </div>
@@ -10620,7 +10691,7 @@
           <div style="position:relative;z-index:1;margin-top:12px;display:flex;justify-content:space-between;align-items:flex-end;font-size:9px;color:#475569;">
             <div>
               <div><strong>Note:</strong> Please retain this voucher as proof of payment.</div>
-              <div style="font-size:8px;color:#94A3B8;">Generated via ${escapeHtml(s.academyName || 'Yahya E-School')} Smart Billing</div>
+              <div style="font-size:8px;color:#94A3B8;">Generated via ${escapeHtml(s.academyName || 'DarsDesk')} Smart Billing</div>
             </div>
             <div style="text-align:center;">
               <div style="width:120px;border-top:1px dashed #64748B;padding-top:3px;font-weight:700;">Cashier / Admin Stamp</div>
@@ -10963,7 +11034,7 @@
                 <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">Compulsory Registration Line Included</span>
               </div>
               <div class="px-3 py-2 rounded-lg bg-white border border-indigo-200 text-xs font-bold text-slate-800">
-                🔒 Compulsory Prefix (Auto-Included): <span class="text-indigo-700">"${escapeHtml(s.academyName)} is an institute which is registered on Yahya e-School App."</span>
+                🔒 Compulsory Prefix (Auto-Included): <span class="text-indigo-700">"${escapeHtml(s.academyName)} is an institute registered on DarsDesk (DarsDesk.pk)."</span>
               </div>
               <textarea id="setting-ai-institute-desc" rows="3" placeholder="Write what Achi AI should tell Parents & Teachers when they ask how your institute is..."
                 class="w-full px-3.5 py-2.5 rounded-xl border border-indigo-300 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600">${escapeHtml(s.aiInstituteDescription || '')}</textarea>
@@ -13753,7 +13824,7 @@
 
     function getAiUserKey() {
       if (!state.currentUser) return '';
-      return `${state.currentUser.role}:${state.currentUser.id || 'admin'}`;
+      return `${activeInstituteId}:${state.currentUser.role}:${state.currentUser.id || 'admin'}`;
     }
 
     function normalizePhoneDigits(val) {
@@ -13925,7 +13996,7 @@
       const role = state.currentUser?.role;
       const entity = getCurrentEntity();
       const userName = role === 'superadmin' ? 'Creator' : (role === 'admin' ? 'Admin' : (entity?.name || 'Friend'));
-      const siteName = (typeof getSiteSettings === 'function' ? getSiteSettings().academyName : '') || "The Achiever's Academy";
+      const siteName = (typeof getSiteSettings === 'function' ? getSiteSettings().academyName : '') || 'DarsDesk';
 
       if (/^(cancel|stop|chhoro|band karo|rehne do|mat karo|کینسل|چھوڑو)$/i.test(ql)) {
         aiChatState.pendingAdminFlow = null;
@@ -13989,9 +14060,9 @@
 
       if (/(about|kaisa|kaisi|kesi|kesa|how is|how was|what is|tell me about|bare mein|baare mein|کیسا|کیسی|بارے میں)/.test(ql) && /(academy|institute|school|achiever|campus|idara|ادارہ|اکیڈمی|سکول|اسکول)/.test(ql) || (siteName && ql.includes(siteName.toLowerCase()) && /(how|what|kaisa|kaisi|kesi|about|کیسا|کیسی)/.test(ql))) {
         const sCfg = (typeof getSiteSettings === 'function') ? getSiteSettings() : { academyName: siteName, aiInstituteDescription: '' };
-        const instName = sCfg.academyName || siteName || "The Achiever's Academy";
+        const instName = sCfg.academyName || siteName || 'DarsDesk';
         const customDesc = (sCfg.aiInstituteDescription || '').trim();
-        return `<strong>${escapeHtml(instName)}</strong> is an institute which is registered on <strong>Yahya e-School App</strong>.${customDesc ? `<br><br>${escapeHtml(customDesc)}` : ''}`;
+        return `<strong>${escapeHtml(instName)}</strong> is an institute registered on <strong>DarsDesk (DarsDesk.pk)</strong>.${customDesc ? `<br><br>${escapeHtml(customDesc)}` : ''}`;
       }
 
       if (/(what can you do|kya kar sakte|help|madad|commands|features|کیا کر سکتے|مدد)/.test(ql)) {
@@ -14020,7 +14091,7 @@
       const s = getSiteSettings();
       const base = {
         academyName: s.academyName,
-        compulsoryRegistrationLine: `${s.academyName} is an institute which is registered on Yahya e-School App.`,
+        compulsoryRegistrationLine: `${s.academyName} is an institute registered on DarsDesk (DarsDesk.pk).`,
         instituteDescription: s.aiInstituteDescription || '',
         role
       };
@@ -14453,7 +14524,7 @@ function buildStudentAiReply(student, rawQuery) {
       const baseSalary = Number(data.baseSalary) || 50000;
       const scheduledTime = data.scheduledTime || '08:00';
       const id = 'TCH-' + (101 + (state.teachers || []).length + Math.floor(Math.random() * 90));
-      const email = name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@achievers.edu.pk';
+      const email = name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@darsdesk.pk';
       const username = generateUniqueTeacherUsername(name, activeInstituteId);
       const newTch = {
         id, telId: getTeacherTelId({ id }), qrToken: `ACHIEVERS-TEACHER:${id}`,
@@ -14502,7 +14573,7 @@ function buildStudentAiReply(student, rawQuery) {
             const id = 'STU-2026-' + String((state.students || []).length + 11);
             const stuObj = {
               id, name: flow.data.name, phone: flow.data.phone,
-              email: flow.data.name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@student.achievers.edu.pk',
+              email: flow.data.name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@student.darsdesk.pk',
               classId, rollNo: '', prevInstitute: '',
               session: '6-Month RTS Term (Jul – Dec 2026)', guardian: '',
               subjects: ['Physics', 'Chemistry', 'Mathematics', 'English'],
