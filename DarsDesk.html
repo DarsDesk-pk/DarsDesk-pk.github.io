@@ -969,53 +969,162 @@
       }
     }
 
+    window.__cloudInspectDocs = {};
+
     async function recoverOrphanedInstitutesFromCloud(silent = false) {
       if (!fbDb) {
         if (!silent) showToast('Firebase connect nahi hai. Internet check karein.', 'error');
         return 0;
       }
-      if (!silent) showToast('Firebase se tamam institutes scan ho rahe hain...');
+      if (!silent) showToast('Firebase se tamam documents scan ho rahe hain...');
       try {
         const snap = await fbDb.collection('academies').get();
-        let recovered = 0;
-        const existingIds = new Set((saasRegistry.institutes || []).map(i => i.id));
+        const docs = [];
+        window.__cloudInspectDocs = {};
         snap.forEach(doc => {
           const docId = doc.id;
           if (!docId || docId === 'saas_master_registry_v1') return;
-          const mappedId = (docId === 'achievers_main_v3') ? DEFAULT_INST_ID : docId;
-          if (existingIds.has(mappedId)) return;
           const d = doc.data() || {};
+          window.__cloudInspectDocs[docId] = d;
           const ss = d.siteSettings || {};
           const ac = d.adminCredentials || {};
-          const recInst = {
-            id: mappedId,
-            name: ss.academyName || (mappedId === DEFAULT_INST_ID ? "The Achiever's Academy" : mappedId),
+          const teachers = Array.isArray(d.teachers) ? d.teachers : [];
+          const students = Array.isArray(d.students) ? d.students : [];
+          docs.push({
+            docId,
+            mappedId: (docId === 'achievers_main_v3') ? DEFAULT_INST_ID : docId,
+            name: ss.academyName || (docId === 'achievers_main_v3' ? "The Achiever's Academy" : docId),
             campus: ss.campusName || ss.academyAddress || 'Main Campus',
             adminPhone: ac.phone || '',
             adminPassword: ac.password || '',
-            _customAdminCreds: Boolean(ac.phone && ac.password),
-            locked: false,
-            lockScope: 'full',
-            isPrimary: mappedId === DEFAULT_INST_ID,
-            recoveredFromCloudAt: Date.now()
-          };
-          if (!Array.isArray(saasRegistry.institutes)) saasRegistry.institutes = [];
-          saasRegistry.institutes.push(recInst);
-          existingIds.add(mappedId);
-          recovered++;
+            teachersCount: teachers.length,
+            teacherNames: teachers.slice(0, 5).map(t => (t && t.name) ? t.name : 'Unnamed'),
+            studentsCount: students.length,
+            studentNames: students.slice(0, 5).map(s => (s && s.name) ? s.name : 'Unnamed'),
+            updatedAt: d.updatedAt ? new Date(d.updatedAt).toLocaleString() : 'Unknown'
+          });
         });
-        if (recovered > 0) {
-          saveSaasRegistry(true, true);
-          render();
-          if (!silent) showToast(`${recovered} institute(s) Firebase se baghair data delete kiye recover ho gaye!`);
-        } else {
-          if (!silent) showToast('Tamam Firebase institutes pehle se list mein maujood hain.');
+
+        docs.sort((a, b) => (b.teachersCount + b.studentsCount) - (a.teachersCount + a.studentsCount));
+
+        if (!silent) {
+          const existingIds = new Set((saasRegistry.institutes || []).map(i => i.id));
+          const rowsHtml = docs.map(item => {
+            const inList = existingIds.has(item.mappedId);
+            const tPreview = item.teacherNames.length ? escapeHtml(item.teacherNames.join(', ')) : '<em>No teachers</em>';
+            const sPreview = item.studentNames.length ? escapeHtml(item.studentNames.join(', ')) : '<em>No students</em>';
+            return `
+              <div class="rounded-2xl border-2 ${item.teachersCount + item.studentsCount > 0 ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200 bg-slate-50'} p-4 space-y-2">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-extrabold text-zinc-900">${escapeHtml(item.name)} ${inList ? '<span class="ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">IN LIST</span>' : '<span class="ml-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">NOT IN LIST</span>'}</div>
+                    <div class="text-[11px] font-mono text-slate-600 mt-0.5">Doc ID: <strong>${escapeHtml(item.docId)}</strong></div>
+                    <div class="text-[11px] text-slate-600 mt-0.5">Login: <strong class="font-mono">${escapeHtml(item.adminPhone || '—')}</strong> / <strong class="font-mono">${escapeHtml(item.adminPassword || '—')}</strong> • Updated: ${escapeHtml(item.updatedAt)}</div>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${!inList ? `<button type="button" onclick="attachSingleCloudDocToRegistry('${escapeHtml(item.docId)}')" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-extrabold">✅ Add to List</button>` : ''}
+                    <button type="button" onclick="openCloudDocDirectly('${escapeHtml(item.docId)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold">👁️ Open Data</button>
+                    <button type="button" onclick="backupSingleCloudDocJson('${escapeHtml(item.docId)}')" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-300 text-[11px] font-extrabold">⬇️ Backup</button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                  <div class="bg-white rounded-xl p-2.5 border border-slate-200">
+                    <div class="font-extrabold text-zinc-800">👨‍🏫 Teachers: ${item.teachersCount}</div>
+                    <div class="text-slate-600 mt-0.5">${tPreview}</div>
+                  </div>
+                  <div class="bg-white rounded-xl p-2.5 border border-slate-200">
+                    <div class="font-extrabold text-zinc-800">🎓 Students: ${item.studentsCount}</div>
+                    <div class="text-slate-600 mt-0.5">${sPreview}</div>
+                  </div>
+                </div>
+              </div>`;
+          }).join('') || '<div class="text-center text-sm text-slate-500 py-8">Firebase academies collection mein koi document nahi mila.</div>';
+
+          openModal(`
+            <div class="space-y-4">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h3 class="text-lg font-extrabold text-zinc-900">🔥 Firebase Cloud Data Inspector (100% Read-Only)</h3>
+                  <p class="text-xs text-slate-600 mt-0.5">Yahan Firebase mein maujood <strong>${docs.length}</strong> document(s) ka asli data aur teachers/students ki tadad show ho rahi hai. Koi bhi cheez delete ya overwrite nahi hogi.</p>
+                </div>
+                <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold">✕</button>
+              </div>
+              <div class="space-y-3 max-h-[65vh] overflow-y-auto pr-1">${rowsHtml}</div>
+            </div>
+          `, 'max-w-3xl');
         }
-        return recovered;
+        return docs.length;
       } catch (err) {
-        if (!silent) showToast('Recovery scan failed: ' + (err.message || err), 'error');
+        if (!silent) showToast('Cloud scan failed: ' + (err.message || err), 'error');
         return 0;
       }
+    }
+
+    function attachSingleCloudDocToRegistry(docId) {
+      const d = (window.__cloudInspectDocs || {})[docId];
+      if (!d) return showToast('Document cache nahi mila — dubara scan karein.', 'error');
+      const mappedId = (docId === 'achievers_main_v3') ? DEFAULT_INST_ID : docId;
+      if (!Array.isArray(saasRegistry.institutes)) saasRegistry.institutes = [];
+      if (saasRegistry.institutes.some(i => i.id === mappedId)) {
+        showToast('Ye institute pehle se list mein maujood hai.');
+        return;
+      }
+      const ss = d.siteSettings || {};
+      const ac = d.adminCredentials || {};
+      saasRegistry.institutes.push({
+        id: mappedId,
+        name: ss.academyName || (mappedId === DEFAULT_INST_ID ? "The Achiever's Academy" : docId),
+        campus: ss.campusName || ss.academyAddress || 'Main Campus',
+        adminPhone: ac.phone || '',
+        adminPassword: ac.password || '',
+        _customAdminCreds: Boolean(ac.phone && ac.password),
+        locked: false,
+        lockScope: 'full',
+        isPrimary: mappedId === DEFAULT_INST_ID,
+        recoveredFromCloudAt: Date.now()
+      });
+      saveSaasRegistry(true, true);
+      showToast('Institute baghair data delete kiye list mein shamil ho gaya!');
+      recoverOrphanedInstitutesFromCloud(false);
+      render();
+    }
+
+    function openCloudDocDirectly(docId) {
+      const d = (window.__cloudInspectDocs || {})[docId];
+      const mappedId = (docId === 'achievers_main_v3') ? DEFAULT_INST_ID : docId;
+      if (d) {
+        try {
+          const fresh = getDefaultState(mappedId);
+          fresh._instId = mappedId;
+          if (Array.isArray(d.teachers)) fresh.teachers = d.teachers;
+          if (Array.isArray(d.students)) fresh.students = d.students;
+          if (d.rtsTests) fresh.rtsTests = d.rtsTests;
+          if (d.rtsMarks) fresh.rtsMarks = d.rtsMarks;
+          if (d.adminCredentials) fresh.adminCredentials = d.adminCredentials;
+          if (d.siteSettings) fresh.siteSettings = d.siteSettings;
+          localStorage.setItem(getInstituteStorageKey(mappedId), JSON.stringify(fresh));
+        } catch (e) {}
+      }
+      closeModal();
+      switchActiveInstitute(mappedId);
+      state.currentUser = {
+        role: 'admin',
+        name: 'Institute Admin (Cloud View)',
+        phone: (state.adminCredentials && state.adminCredentials.phone) || '',
+        loginAt: Date.now(),
+        lastActiveAt: Date.now()
+      };
+      persistActiveSession();
+      render();
+      showToast(`Cloud document opened: ${docId}`);
+    }
+
+    function backupSingleCloudDocJson(docId) {
+      const d = (window.__cloudInspectDocs || {})[docId];
+      if (!d) return showToast('Document nahi mila.', 'error');
+      const safeName = String(docId).replace(/[^a-zA-Z0-9_-]/g, '_');
+      triggerReliableJsonDownload(`DarsDesk_CloudBackup_${safeName}.json`, JSON.stringify({ docId, exportedAt: new Date().toISOString(), data: d }, null, 2));
+      showToast(`Backup downloaded: ${safeName}`);
     }
 
     function formatRemainingCountdown(ms) {
@@ -8044,7 +8153,7 @@
               </div>
               <div>
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 border" style="background: ${cTheme.badgeBg}; color: ${cTheme.accentText}; border-color: ${cTheme.borderHex};">
-                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v2.4 • DATA-SAFE
+                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v2.5 • DATA-SAFE
                 </div>
                 <h2 class="text-xl font-extrabold" style="color: ${cTheme.accentText};">${escapeHtml(cCfg.brandTitle || 'Creator Master Control Center')}</h2>
                 <p class="text-xs text-zinc-300 mt-0.5">${escapeHtml(cCfg.brandSubtitle || 'Manage institute portals, Admin usernames/passwords, instant locks, and countdown block timers.')}</p>
@@ -8055,7 +8164,7 @@
               <button onclick="openCreatorSubscriptionModal()" class="px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold shadow-sm">💳 Subscriptions &amp; Pricing</button>
               <button onclick="downloadFullSaasBackupPDF()" class="px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold shadow-sm">📄 Full PDF Report</button>
               <button onclick="exportFullSaasBackupJson()" class="px-3.5 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-amber-400/40 text-xs font-extrabold shadow-sm">🔧 Tech Backup</button>
-              <button onclick="recoverOrphanedInstitutesFromCloud()" class="px-4 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 text-xs font-extrabold shadow-sm">🔄 Recover Institutes</button>
+              <button onclick="recoverOrphanedInstitutesFromCloud()" class="px-4 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 text-xs font-extrabold shadow-sm">🔍 Inspect &amp; Recover Cloud Data</button>
               <button onclick="openAddInstituteModal()" class="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 text-xs font-extrabold shadow-sm flex items-center gap-2 shrink-0">
               <i data-lucide="plus-circle" class="w-4 h-4"></i> + Add New Institute
             </button>
