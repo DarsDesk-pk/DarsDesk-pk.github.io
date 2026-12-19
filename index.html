@@ -944,19 +944,77 @@
       return null;
     }
 
-    function saveSaasRegistry(syncCloud = true) {
+    let cloudRegistryLoaded = false;
+    let cloudInstLoadedForId = '';
+    let cloudInstHasServerDoc = false;
+
+    function saveSaasRegistry(syncCloud = true, forceWrite = false) {
       try {
         localStorage.setItem(SAAS_REGISTRY_KEY, JSON.stringify(saasRegistry));
       } catch (e) {}
-      if (syncCloud && fbDb) {
+      if (syncCloud && fbDb && (cloudRegistryLoaded || forceWrite)) {
         try {
           fbDb.collection('academies').doc('saas_master_registry_v1').set({
             superAdminCredentials: saasRegistry.superAdminCredentials,
             institutes: saasRegistry.institutes,
             saasRevenue: saasRegistry.saasRevenue || [],
+            subscriptionConfig: saasRegistry.subscriptionConfig || null,
+            platformSettings: saasRegistry.platformSettings || null,
+            globalNotice: saasRegistry.globalNotice || null,
             updatedAt: Date.now()
-          }).catch(() => {});
+          }, { merge: true }).catch(() => {});
         } catch (e) {}
+      } else if (syncCloud && fbDb && !cloudRegistryLoaded) {
+        console.warn('[DarsDesk Data-Safe] Blocked registry cloud write before initial snapshot loaded.');
+      }
+    }
+
+    async function recoverOrphanedInstitutesFromCloud(silent = false) {
+      if (!fbDb) {
+        if (!silent) showToast('Firebase connect nahi hai. Internet check karein.', 'error');
+        return 0;
+      }
+      if (!silent) showToast('Firebase se tamam institutes scan ho rahe hain...');
+      try {
+        const snap = await fbDb.collection('academies').get();
+        let recovered = 0;
+        const existingIds = new Set((saasRegistry.institutes || []).map(i => i.id));
+        snap.forEach(doc => {
+          const docId = doc.id;
+          if (!docId || docId === 'saas_master_registry_v1') return;
+          const mappedId = (docId === 'achievers_main_v3') ? DEFAULT_INST_ID : docId;
+          if (existingIds.has(mappedId)) return;
+          const d = doc.data() || {};
+          const ss = d.siteSettings || {};
+          const ac = d.adminCredentials || {};
+          const recInst = {
+            id: mappedId,
+            name: ss.academyName || (mappedId === DEFAULT_INST_ID ? "The Achiever's Academy" : mappedId),
+            campus: ss.campusName || ss.academyAddress || 'Main Campus',
+            adminPhone: ac.phone || '',
+            adminPassword: ac.password || '',
+            _customAdminCreds: Boolean(ac.phone && ac.password),
+            locked: false,
+            lockScope: 'full',
+            isPrimary: mappedId === DEFAULT_INST_ID,
+            recoveredFromCloudAt: Date.now()
+          };
+          if (!Array.isArray(saasRegistry.institutes)) saasRegistry.institutes = [];
+          saasRegistry.institutes.push(recInst);
+          existingIds.add(mappedId);
+          recovered++;
+        });
+        if (recovered > 0) {
+          saveSaasRegistry(true, true);
+          render();
+          if (!silent) showToast(`${recovered} institute(s) Firebase se baghair data delete kiye recover ho gaye!`);
+        } else {
+          if (!silent) showToast('Tamam Firebase institutes pehle se list mein maujood hain.');
+        }
+        return recovered;
+      } catch (err) {
+        if (!silent) showToast('Recovery scan failed: ' + (err.message || err), 'error');
+        return 0;
       }
     }
 
@@ -1193,14 +1251,19 @@
       }
       const listenerInstId = instId || DEFAULT_INST_ID;
       const docRef = fbDb.collection('academies').doc(getInstituteDocId(listenerInstId));
+      cloudInstLoadedForId = '';
+      cloudInstHasServerDoc = false;
       unsubscribeInstSnapshot = docRef.onSnapshot((snap) => {
         if (listenerInstId !== activeInstituteId) return;
         cloudSyncStatus = 'live';
         if (snap.exists) {
+          cloudInstLoadedForId = listenerInstId;
+          cloudInstHasServerDoc = true;
           applyCloudPayload(snap.data(), listenerInstId);
-        } else if (state && state._instId === listenerInstId) {
-          sanitizeTenantSiteSettings(listenerInstId, state);
-          docRef.set(getSharedCloudPayload()).catch(() => {});
+        } else if (!snap.metadata || !snap.metadata.fromCache) {
+          // Safe: mark loaded without blindly overwriting any server document
+          cloudInstLoadedForId = listenerInstId;
+          cloudInstHasServerDoc = false;
         }
       }, (err) => {
         if (listenerInstId !== activeInstituteId) return;
@@ -1318,18 +1381,25 @@
         const regRef = fbDb.collection('academies').doc('saas_master_registry_v1');
         regRef.onSnapshot((snap) => {
           if (snap.exists) {
+            cloudRegistryLoaded = true;
             const d = snap.data();
             if (d && Array.isArray(d.institutes) && d.institutes.length > 0) {
               saasRegistry.institutes = d.institutes;
-              if (d.superAdminCredentials && d.superAdminCredentials.phone !== '03707259003' && d.superAdminCredentials.phone !== '12345678') saasRegistry.superAdminCredentials = d.superAdminCredentials;
+              if (d.superAdminCredentials && d.superAdminCredentials.phone && d.superAdminCredentials.phone !== '03707259003' && d.superAdminCredentials.phone !== '12345678') {
+                saasRegistry.superAdminCredentials = d.superAdminCredentials;
+              }
               if (Array.isArray(d.saasRevenue)) saasRegistry.saasRevenue = d.saasRevenue;
+              if (d.subscriptionConfig && typeof d.subscriptionConfig === 'object') saasRegistry.subscriptionConfig = d.subscriptionConfig;
+              if (d.platformSettings && typeof d.platformSettings === 'object') saasRegistry.platformSettings = d.platformSettings;
+              if (d.globalNotice && typeof d.globalNotice === 'object') saasRegistry.globalNotice = d.globalNotice;
               saasRegistry = normalizeSaasRegistry(saasRegistry);
               if (typeof sanitizeTenantSiteSettings === 'function') sanitizeTenantSiteSettings(activeInstituteId, state);
               try { localStorage.setItem(SAAS_REGISTRY_KEY, JSON.stringify(saasRegistry)); } catch (e) {}
               render();
             }
-          } else {
-            saveSaasRegistry(true);
+          } else if (!snap.metadata || !snap.metadata.fromCache) {
+            // Do NOT blindly overwrite server registry with defaults
+            cloudRegistryLoaded = true;
           }
         }, () => {});
 
@@ -1508,7 +1578,7 @@
       return { purgedCount };
     }
 
-    function saveState(syncCloud = true) {
+    function saveState(syncCloud = true, forceWrite = false) {
       if (state._instId && state._instId !== activeInstituteId) return;
       state._instId = activeInstituteId;
       sanitizeTenantSiteSettings(activeInstituteId, state);
@@ -1516,12 +1586,14 @@
       try {
         localStorage.setItem(getInstituteStorageKey(activeInstituteId), JSON.stringify(state));
       } catch (e) {}
-      if (syncCloud && fbDb) {
+      if (syncCloud && fbDb && (cloudInstLoadedForId === activeInstituteId || forceWrite)) {
         try {
-          fbDb.collection('academies').doc(getInstituteDocId(activeInstituteId)).set(getSharedCloudPayload())
-            .then(() => { cloudSyncStatus = 'live'; })
+          fbDb.collection('academies').doc(getInstituteDocId(activeInstituteId)).set(getSharedCloudPayload(), { merge: true })
+            .then(() => { cloudSyncStatus = 'live'; cloudInstHasServerDoc = true; })
             .catch(() => { cloudSyncStatus = 'local'; });
         } catch (e) {}
+      } else if (syncCloud && fbDb && cloudInstLoadedForId !== activeInstituteId) {
+        console.warn('[DarsDesk Data-Safe] Blocked institute cloud write before initial snapshot loaded for', activeInstituteId);
       }
     }
 
@@ -7972,7 +8044,7 @@
               </div>
               <div>
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 border" style="background: ${cTheme.badgeBg}; color: ${cTheme.accentText}; border-color: ${cTheme.borderHex};">
-                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v2.3
+                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v2.4 • DATA-SAFE
                 </div>
                 <h2 class="text-xl font-extrabold" style="color: ${cTheme.accentText};">${escapeHtml(cCfg.brandTitle || 'Creator Master Control Center')}</h2>
                 <p class="text-xs text-zinc-300 mt-0.5">${escapeHtml(cCfg.brandSubtitle || 'Manage institute portals, Admin usernames/passwords, instant locks, and countdown block timers.')}</p>
@@ -7983,6 +8055,7 @@
               <button onclick="openCreatorSubscriptionModal()" class="px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold shadow-sm">💳 Subscriptions &amp; Pricing</button>
               <button onclick="downloadFullSaasBackupPDF()" class="px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold shadow-sm">📄 Full PDF Report</button>
               <button onclick="exportFullSaasBackupJson()" class="px-3.5 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-amber-400/40 text-xs font-extrabold shadow-sm">🔧 Tech Backup</button>
+              <button onclick="recoverOrphanedInstitutesFromCloud()" class="px-4 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 text-xs font-extrabold shadow-sm">🔄 Recover Institutes</button>
               <button onclick="openAddInstituteModal()" class="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 text-xs font-extrabold shadow-sm flex items-center gap-2 shrink-0">
               <i data-lucide="plus-circle" class="w-4 h-4"></i> + Add New Institute
             </button>
