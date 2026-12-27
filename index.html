@@ -87,13 +87,13 @@
       border: 3.5px solid rgba(11, 34, 71, 0.08);
       border-top-color: #F59E0B;
       border-right-color: #0B2247;
-      animation: taleemOrbitSpin 1.35s linear infinite;
+      animation: taleemOrbitSpin 2.8s linear infinite;
     }
     .taleem-orbit-ring-inner {
       position: absolute; inset: 10px;
       border-radius: 50%;
       border: 2.5px dashed rgba(245, 158, 11, 0.45);
-      animation: taleemOrbitSpinReverse 2.4s linear infinite;
+      animation: taleemOrbitSpinReverse 4.2s linear infinite;
     }
     .academy-preloader-logo { padding: 14px; background: #ffffff;
       position: relative; z-index: 2;
@@ -381,85 +381,392 @@
     }
     .achi-launcher-btn::after { display: none !important; }
 
-    /* === PROFESSIONAL 3D SAAS DEPTH & MICRO-ANIMATIONS === */
-    @keyframes panelFadeSlideIn {
-      from { opacity: 0; transform: translateY(8px) scale(0.992); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    .saas-panel-enter {
-      animation: panelFadeSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-    .saas-3d-card {
-      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-      box-shadow: 0 10px 25px -8px rgba(15, 23, 42, 0.14), 0 4px 10px -4px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
-    }
-    .saas-3d-card:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 18px 34px -10px rgba(0, 71, 153, 0.18), 0 8px 16px -6px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 1);
-    }
-    .saas-3d-btn {
-      box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-      transition: transform 0.14s ease, box-shadow 0.14s ease;
-    }
-    .saas-3d-btn:active {
-      transform: translateY(1.5px) scale(0.985);
-      box-shadow: 0 2px 4px -1px rgba(15, 23, 42, 0.2);
+    /* === VISIONOS / LINEAR LUXURY DARK GLASS & SHIMMER SKELETON SYSTEM v3.0 === */
+    :root {
+      --dd-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --dd-bg-base: #071020;
+      --dd-bg-deep: #0c1b35;
+      --dd-glass: rgba(15, 27, 49, 0.62);
+      --dd-glass-strong: rgba(11, 22, 42, 0.84);
+      --dd-glass-elevated: rgba(20, 36, 64, 0.74);
+      --dd-glass-border: rgba(255, 255, 255, 0.14);
+      --dd-glass-border-strong: rgba(255, 255, 255, 0.22);
+      --dd-specular: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      --dd-shadow-glass: 0 18px 45px rgba(0, 0, 0, 0.38), var(--dd-specular);
+      --dd-shadow-lg: 0 28px 64px -10px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      --dd-text-primary: #f8fafc;
+      --dd-text-secondary: #cbd5e1;
+      --dd-text-muted: #94a3b8;
+      --dd-amber: #f59e0b;
+      --dd-sky: #38bdf8;
+      --dd-emerald: #10b981;
     }
 
-  
-    /* === ULTRA 3D DEPTH & TACTILE UI SYSTEM === */
-    /* perspective removed from body so position:fixed stays pinned to viewport */
+    /* Keyframes */
+    @keyframes ddShimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    @keyframes ddContentFadeIn {
+      0% { opacity: 0; transform: translate3d(0, 8px, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes panelFadeSlideIn {
+      0% { opacity: 0; transform: perspective(1100px) translate3d(0, 12px, -14px) rotateX(2deg) scale(0.988); }
+      100% { opacity: 1; transform: perspective(1100px) translate3d(0, 0, 0) rotateX(0deg) scale(1); }
+    }
+    @keyframes ddModal3DIn {
+      0% { opacity: 0; transform: perspective(1200px) translate3d(0, 22px, -32px) rotateX(7deg) scale(0.93); }
+      68% { opacity: 1; transform: perspective(1200px) translate3d(0, -2px, 3px) rotateX(-0.8deg) scale(1.008); }
+      100% { opacity: 1; transform: perspective(1200px) translate3d(0, 0, 0) rotateX(0deg) scale(1); }
+    }
+    @keyframes ddLiquidSheen {
+      0% { transform: translateX(-140%) skewX(-18deg); }
+      100% { transform: translateX(260%) skewX(-18deg); }
+    }
+    @keyframes ddLiquidWave {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    @keyframes ddHoldPulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.50), 0 10px 24px -4px rgba(190, 18, 60, 0.55); }
+      70% { box-shadow: 0 0 0 8px rgba(244, 63, 94, 0), 0 12px 28px -4px rgba(190, 18, 60, 0.62); }
+      100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0), 0 10px 24px -4px rgba(190, 18, 60, 0.55); }
+    }
+
+    /* Deep Midnight Navy / Obsidian Backdrop with Low-Opacity Ambient Glow Orbs */
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+      background-color: var(--dd-bg-base) !important;
+      color: var(--dd-text-primary) !important;
+    }
+    .dd-hold-btn .dd-hold-fill {
+      transition: width 0.2s var(--dd-spring);
+    }
+    .dd-hold-btn.is-holding .dd-hold-fill {
+      width: 100% !important;
+      transition: width 1500ms linear !important;
+    }
+    body {
+      background-image:
+        radial-gradient(ellipse 56% 48% at 12% 8%, rgba(245, 158, 11, 0.14) 0%, transparent 62%),
+        radial-gradient(ellipse 58% 50% at 88% 12%, rgba(56, 189, 248, 0.16) 0%, transparent 60%),
+        radial-gradient(ellipse 54% 46% at 50% 96%, rgba(16, 185, 129, 0.13) 0%, transparent 64%),
+        linear-gradient(160deg, #071020 0%, #0a162d 48%, #0c1b35 100%) !important;
+      background-attachment: fixed !important;
+    }
+
+    /* === SHIMMER SKELETON SYSTEM === */
+    .dd-skeleton {
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.06) 25%, rgba(255, 255, 255, 0.16) 50%, rgba(255, 255, 255, 0.06) 75%);
+      background-size: 220% 100%;
+      animation: ddShimmer 1.4s ease-in-out infinite;
+      border-radius: 10px;
+      will-change: background-position;
+    }
+    .dd-skeleton-card {
+      background: rgba(15, 27, 49, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 1rem;
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      box-shadow: var(--dd-shadow-glass);
+    }
+    .dd-skeleton-wrap {
+      animation: ddContentFadeIn 0.22s var(--dd-spring) both;
+    }
+    .dd-content-reveal {
+      animation: ddContentFadeIn 0.30s var(--dd-spring) both;
+    }
+
+    /* === HIGH-CONTRAST LUXURY DARK GLASS SURFACES === */
+    .saas-panel-enter {
+      animation: panelFadeSlideIn 0.34s var(--dd-spring) both;
+      transform-style: preserve-3d;
+    }
+    .saas-3d-card {
+      position: relative;
+      background: var(--dd-glass) !important;
+      backdrop-filter: blur(18px) saturate(140%) !important;
+      -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+      border: 1px solid var(--dd-glass-border) !important;
+      box-shadow: var(--dd-shadow-glass) !important;
+      color: var(--dd-text-primary);
+      transition: transform 0.26s var(--dd-spring), box-shadow 0.26s var(--dd-spring), border-color 0.22s ease;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+    .saas-3d-card:hover {
+      transform: perspective(900px) translate3d(0, -4px, 8px) rotateX(1deg);
+      box-shadow: var(--dd-shadow-lg) !important;
+      border-color: rgba(56, 189, 248, 0.42) !important;
+    }
+
+    /* Elevate app surfaces inside #app (skip print-safe sheets!) */
+    #app .bg-white:not(.dd-print-safe):not(.challan-copy):not(#printable-id-card-box):not(#teacher-salary-slip-sheet):not(#grand-result-card-sheet),
+    #modal-box .bg-white:not(.dd-print-safe):not(.challan-copy):not(#printable-id-card-box):not(#teacher-salary-slip-sheet):not(#grand-result-card-sheet) {
+      background: var(--dd-glass) !important;
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border-color: var(--dd-glass-border) !important;
+      color: var(--dd-text-primary);
+    }
+    #app .bg-slate-50:not(.dd-print-safe):not(.challan-copy),
+    #app .bg-slate-100:not(.dd-print-safe):not(.challan-copy),
+    #app .bg-zinc-50:not(.dd-print-safe),
+    #app .bg-gray-50:not(.dd-print-safe),
+    #modal-box .bg-slate-50:not(.dd-print-safe):not(.challan-copy),
+    #modal-box .bg-slate-100:not(.dd-print-safe):not(.challan-copy) {
+      background: rgba(10, 20, 38, 0.62) !important;
+      border-color: rgba(255, 255, 255, 0.12) !important;
+      color: var(--dd-text-secondary);
+    }
+    #app .bg-slate-200:not(.dd-print-safe),
+    #modal-box .bg-slate-200:not(.dd-print-safe) {
+      background: rgba(30, 48, 78, 0.72) !important;
+      color: #f1f5f9 !important;
+      border-color: rgba(255, 255, 255, 0.16) !important;
+    }
+
+    /* High-contrast WCAG AA Typography on Dark Glass */
+    #app .text-slate-900:not(.dd-print-safe *):not(.challan-copy *),
+    #app .text-slate-800:not(.dd-print-safe *):not(.challan-copy *),
+    #app .text-zinc-900:not(.dd-print-safe *),
+    #app .text-gray-900:not(.dd-print-safe *),
+    #modal-box .text-slate-900:not(.dd-print-safe *):not(.challan-copy *),
+    #modal-box .text-slate-800:not(.dd-print-safe *):not(.challan-copy *) {
+      color: #f8fafc !important;
+    }
+    #app .text-slate-700:not(.dd-print-safe *):not(.challan-copy *),
+    #app .text-zinc-700:not(.dd-print-safe *),
+    #modal-box .text-slate-700:not(.dd-print-safe *):not(.challan-copy *) {
+      color: #e2e8f0 !important;
+    }
+    #app .text-slate-600:not(.dd-print-safe *):not(.challan-copy *),
+    #app .text-slate-500:not(.dd-print-safe *):not(.challan-copy *),
+    #modal-box .text-slate-600:not(.dd-print-safe *):not(.challan-copy *),
+    #modal-box .text-slate-500:not(.dd-print-safe *):not(.challan-copy *) {
+      color: #cbd5e1 !important;
+    }
+    #app .text-slate-400:not(.dd-print-safe *):not(.challan-copy *),
+    #modal-box .text-slate-400:not(.dd-print-safe *):not(.challan-copy *) {
+      color: #94a3b8 !important;
+    }
+    #app .border-slate-200:not(.dd-print-safe):not(.challan-copy),
+    #app .border-slate-300:not(.dd-print-safe):not(.challan-copy),
+    #app .border-slate-100:not(.dd-print-safe):not(.challan-copy),
+    #app .border-zinc-200:not(.dd-print-safe),
+    #modal-box .border-slate-200:not(.dd-print-safe):not(.challan-copy),
+    #modal-box .border-slate-300:not(.dd-print-safe):not(.challan-copy) {
+      border-color: rgba(255, 255, 255, 0.14) !important;
+    }
+    #app .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+    #app .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+      border-color: rgba(255, 255, 255, 0.09) !important;
+    }
+
+    /* Luminous High-Contrast Semantic Glass Badges */
+    #app .bg-emerald-50:not(.dd-print-safe), #modal-box .bg-emerald-50:not(.dd-print-safe),
+    #app .bg-emerald-100:not(.dd-print-safe), #modal-box .bg-emerald-100:not(.dd-print-safe) {
+      background: rgba(16, 185, 129, 0.18) !important;
+      border-color: rgba(52, 211, 153, 0.42) !important;
+      color: #6ee7b7 !important;
+    }
+    #app .text-emerald-700, #app .text-emerald-800, #modal-box .text-emerald-700, #modal-box .text-emerald-800 {
+      color: #6ee7b7 !important;
+    }
+    #app .bg-rose-50:not(.dd-print-safe), #modal-box .bg-rose-50:not(.dd-print-safe),
+    #app .bg-rose-100:not(.dd-print-safe), #modal-box .bg-rose-100:not(.dd-print-safe) {
+      background: rgba(244, 63, 94, 0.18) !important;
+      border-color: rgba(251, 113, 133, 0.42) !important;
+      color: #fda4af !important;
+    }
+    #app .text-rose-700, #app .text-rose-800, #app .text-rose-600, #modal-box .text-rose-700, #modal-box .text-rose-800 {
+      color: #fda4af !important;
+    }
+    #app .bg-amber-50:not(.dd-print-safe), #modal-box .bg-amber-50:not(.dd-print-safe),
+    #app .bg-amber-100:not(.dd-print-safe), #modal-box .bg-amber-100:not(.dd-print-safe) {
+      background: rgba(245, 158, 11, 0.18) !important;
+      border-color: rgba(251, 191, 36, 0.44) !important;
+      color: #fcd34d !important;
+    }
+    #app .text-amber-700, #app .text-amber-800, #app .text-amber-900, #app .text-amber-950, #modal-box .text-amber-700 {
+      color: #fcd34d !important;
+    }
+    #app .bg-blue-50:not(.dd-print-safe), #modal-box .bg-blue-50:not(.dd-print-safe),
+    #app .bg-sky-50:not(.dd-print-safe), #modal-box .bg-sky-50:not(.dd-print-safe),
+    #app .bg-indigo-50:not(.dd-print-safe), #modal-box .bg-indigo-50:not(.dd-print-safe) {
+      background: rgba(56, 189, 248, 0.16) !important;
+      border-color: rgba(56, 189, 248, 0.38) !important;
+      color: #7dd3fc !important;
+    }
+    #app .text-blue-700, #app .text-blue-800, #app .text-sky-700, #app .text-indigo-700, #app .text-\[\#004799\] {
+      color: #7dd3fc !important;
+    }
+
+    /* Tables on Dark Glass */
+    #app table:not(.dd-print-safe table):not(.challan-copy table) thead th {
+      background: rgba(8, 16, 32, 0.72) !important;
+      color: #e2e8f0 !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+    }
+    #app table:not(.dd-print-safe table):not(.challan-copy table) tbody tr:hover {
+      background: rgba(56, 189, 248, 0.08) !important;
+    }
+    #app table:not(.dd-print-safe table):not(.challan-copy table) td {
+      border-color: rgba(255, 255, 255, 0.08) !important;
+    }
+
     .rounded-2xl, .rounded-3xl {
+      position: relative;
+      box-shadow: var(--dd-shadow-glass) !important;
+      transition: transform 0.25s var(--dd-spring), box-shadow 0.25s var(--dd-spring), border-color 0.22s ease;
+    }
+    .bg-white.rounded-2xl:hover, .bg-white.rounded-3xl:hover {
+      transform: perspective(1000px) translate3d(0, -3px, 6px);
+      box-shadow: var(--dd-shadow-lg) !important;
+    }
+
+    /* Interactive 3D Pointer Tilt Glare Overlay */
+    .dd-tilt-active {
+      transform: perspective(900px) rotateX(var(--dd-rx, 0deg)) rotateY(var(--dd-ry, 0deg)) translate3d(0, -4px, 10px) !important;
+      box-shadow: var(--dd-shadow-lg) !important;
+      transition: transform 0.08s linear, box-shadow 0.2s ease !important;
+    }
+    .dd-tilt-active::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: radial-gradient(circle 220px at var(--dd-gx, 50%) var(--dd-gy, 50%), rgba(255, 255, 255, 0.16), rgba(56, 189, 248, 0.06) 42%, transparent 72%);
+      z-index: 2;
+    }
+
+    /* True 3D Luxury Glass Modal */
+    #modal-backdrop {
+      backdrop-filter: blur(12px) saturate(135%);
+      -webkit-backdrop-filter: blur(12px) saturate(135%);
+      background: rgba(3, 8, 20, 0.72) !important;
+      transition: opacity 0.22s ease;
+    }
+    #modal-box {
+      background: linear-gradient(155deg, rgba(13, 25, 48, 0.92) 0%, rgba(9, 19, 38, 0.95) 100%) !important;
+      backdrop-filter: blur(22px) saturate(150%) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.18) !important;
+      box-shadow: var(--dd-shadow-lg) !important;
+      color: #f8fafc !important;
+      transform-style: preserve-3d;
+    }
+    #modal-backdrop.flex #modal-box {
+      animation: ddModal3DIn 0.32s var(--dd-spring) both;
+    }
+
+    /* High-Contrast Glass Inputs, Selects & Textareas */
+    #app input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+    #app select,
+    #app textarea,
+    #modal-box input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+    #modal-box select,
+    #modal-box textarea {
+      background: rgba(7, 15, 30, 0.72) !important;
+      border: 1px solid rgba(255, 255, 255, 0.18) !important;
+      color: #f8fafc !important;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.28);
+      transition: box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+    #app input::placeholder, #app textarea::placeholder,
+    #modal-box input::placeholder, #modal-box textarea::placeholder {
+      color: #94a3b8 !important;
+    }
+    #app select option, #modal-box select option {
+      background: #0c1b35;
+      color: #f8fafc;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.24), 0 8px 18px -6px rgba(56, 189, 248, 0.28) !important;
+    }
+
+    /* Interactive Luxury Glass Buttons */
+    button:not(.no-3d):not(.dd-hold-btn) {
+      position: relative;
+      overflow: hidden;
       box-shadow:
-        0 12px 28px -8px rgba(0, 47, 108, 0.14),
-        0 5px 0 0 rgba(0, 47, 108, 0.08),
-        inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        0 6px 18px -5px rgba(0, 0, 0, 0.42),
+        0 1.5px 0 0 rgba(0, 0, 0, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      transition: transform 0.18s var(--dd-spring), box-shadow 0.18s var(--dd-spring), filter 0.18s ease;
+      transform: translate3d(0, 0, 0);
     }
-    .bg-white.rounded-2xl:hover {
-      transform: translateY(-3px) translateZ(6px);
+    button:not(.no-3d):not(.dd-hold-btn)::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 48%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+      transform: translateX(-160%) skewX(-18deg);
+      pointer-events: none;
+    }
+    button:not(.no-3d):not(.dd-hold-btn):hover {
+      transform: perspective(600px) translate3d(0, -2px, 4px) scale(1.015);
       box-shadow:
-        0 20px 36px -10px rgba(0, 47, 108, 0.20),
-        0 7px 0 0 rgba(0, 47, 108, 0.11),
-        inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+        0 12px 26px -6px rgba(0, 0, 0, 0.50),
+        0 2px 0 0 rgba(0, 0, 0, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.34);
+      filter: brightness(1.06);
     }
-    .rounded-xl.border {
-      box-shadow:
-        0 4px 12px -3px rgba(15, 23, 42, 0.08),
-        0 2px 0 0 rgba(15, 23, 42, 0.05),
-        inset 0 1px 0 rgba(255, 255, 255, 0.8);
-      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    button:not(.no-3d):not(.dd-hold-btn):hover::before {
+      animation: ddLiquidSheen 0.65s var(--dd-spring) forwards;
     }
-    .rounded-xl.border:hover {
-      transform: translateY(-2px);
-      box-shadow:
-        0 10px 20px -5px rgba(0, 71, 153, 0.14),
-        0 3px 0 0 rgba(0, 71, 153, 0.09);
+    button:not(.no-3d):not(.dd-hold-btn):active {
+      transform: perspective(600px) translate3d(0, 1.5px, -2px) scale(0.975);
+      box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.45), inset 0 1px 2px rgba(0, 0, 0, 0.22);
     }
-    button:not(.no-3d) {
-      box-shadow: 0 3px 0 0 rgba(15, 23, 42, 0.16), 0 4px 10px -2px rgba(15, 23, 42, 0.12);
-      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
-    }
-    button:not(.no-3d):hover {
-      transform: translateY(-1.5px);
-      box-shadow: 0 5px 0 0 rgba(15, 23, 42, 0.18), 0 8px 14px -3px rgba(15, 23, 42, 0.16);
-    }
-    button:not(.no-3d):active {
-      transform: translateY(1.5px);
-      box-shadow: 0 1px 0 0 rgba(15, 23, 42, 0.18);
+
+    /* Glass Sidebar & Header */
+    aside {
+      background: rgba(9, 18, 36, 0.78) !important;
+      border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+      box-shadow: 12px 0 38px -8px rgba(0, 0, 0, 0.52) !important;
+      backdrop-filter: blur(20px) saturate(145%);
+      -webkit-backdrop-filter: blur(20px) saturate(145%);
     }
     aside nav button {
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 2px 6px rgba(0,0,0,0.18);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px -4px rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
-    .excel-table {
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
+    aside nav button:hover {
+      border-color: rgba(56, 189, 248, 0.38);
+      transform: perspective(600px) translate3d(3px, -1px, 4px) !important;
     }
+    header {
+      background: rgba(11, 22, 42, 0.72) !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+      backdrop-filter: blur(18px) saturate(145%);
+      -webkit-backdrop-filter: blur(18px) saturate(145%);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.48), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .saas-3d-btn {
+      box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      transition: transform 0.16s var(--dd-spring), box-shadow 0.16s var(--dd-spring);
+    }
+    .saas-3d-btn:active {
+      transform: translate3d(0, 2px, 0) scale(0.975);
+    }
+
     .testing-banner-3d {
-      background: linear-gradient(135deg, rgba(185, 28, 28, 0.94) 0%, rgba(153, 27, 27, 0.95) 100%);
-      border: 1.5px solid rgba(252, 165, 165, 0.78);
-      backdrop-filter: blur(10px);
-      box-shadow: 0 8px 22px -4px rgba(185, 28, 28, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      background: linear-gradient(135deg, rgba(185, 28, 28, 0.90) 0%, rgba(127, 29, 29, 0.94) 100%);
+      border: 1px solid rgba(252, 165, 165, 0.55);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 12px 28px -6px rgba(185, 28, 28, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.22);
     }
 
     @keyframes ddKenBurnsA {
@@ -479,9 +786,11 @@
     .dd-bg-slide-a { animation: ddKenBurnsA 16s ease-in-out infinite; }
     .dd-bg-slide-b { animation: ddKenBurnsB 16s ease-in-out infinite; }
 
-    /* Responsive Android / Mobile App vs Windows / Desktop Layout */
-    html, body { max-width: 100%; overflow-x: hidden; }
+    /* Responsive Android APK / Mobile Performance & >= 44px Touch Targets */
     @media (max-width: 767px) {
+      #app button:not(.no-3d), #modal-box button:not(.no-3d) {
+        min-height: 44px;
+      }
       .dd-student-actions {
         display: grid !important;
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -489,8 +798,8 @@
       }
       .dd-student-actions > button {
         width: 100% !important;
-        min-height: 38px !important;
-        padding: 0.45rem 0.5rem !important;
+        min-height: 44px !important;
+        padding: 0.5rem 0.6rem !important;
         font-size: 11.5px !important;
         justify-content: center !important;
         text-align: center !important;
@@ -508,7 +817,7 @@
       .dd-mobile-stack-btns > button,
       .dd-mobile-stack-btns > a {
         width: 100% !important;
-        min-height: 38px !important;
+        min-height: 44px !important;
         justify-content: center !important;
         text-align: center !important;
       }
@@ -516,63 +825,135 @@
         max-width: calc(100vw - 16px) !important;
         margin: 0 auto !important;
       }
+      /* Keep blur lighter on low-end Android WebViews */
+      .saas-3d-card, #app .bg-white:not(.dd-print-safe), header, aside {
+        backdrop-filter: blur(12px) saturate(130%) !important;
+        -webkit-backdrop-filter: blur(12px) saturate(130%) !important;
+      }
     }
 
-    /* === HOLD-TO-DELETE / HOLD-TO-CONFIRM BUTTON === */
+    /* === 3D LIQUID HOLD-TO-DELETE (Dark Luxury Glass Edition) === */
     .dd-hold-btn {
       position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       overflow: hidden;
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
       touch-action: none;
-      background: #fff1f2;
-      color: #be123c;
-      border: 1.5px solid #fda4af;
-      transition: transform 0.12s ease, box-shadow 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      cursor: pointer;
+      background: linear-gradient(145deg, rgba(159, 18, 57, 0.28) 0%, rgba(136, 19, 55, 0.36) 100%);
+      color: #ffe4e6;
+      border: 1.5px solid rgba(251, 113, 133, 0.58);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow:
+        0 8px 20px -6px rgba(225, 29, 72, 0.36),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      transition: transform 0.18s var(--dd-spring), box-shadow 0.2s var(--dd-spring), color 0.18s ease, border-color 0.18s ease;
     }
-    .dd-hold-btn:hover { background: #ffe4e6; border-color: #fb7185; }
+    .dd-hold-btn:hover {
+      background: linear-gradient(145deg, rgba(225, 29, 72, 0.38) 0%, rgba(159, 18, 57, 0.46) 100%);
+      border-color: #fb7185;
+      color: #ffffff;
+      transform: perspective(600px) translate3d(0, -1.5px, 3px);
+      box-shadow:
+        0 12px 26px -6px rgba(225, 29, 72, 0.46),
+        inset 0 1px 0 rgba(255, 255, 255, 0.30);
+    }
     .dd-hold-btn .dd-hold-fill {
       position: absolute;
       inset: 0;
       width: 0%;
-      background: linear-gradient(90deg, #e11d48 0%, #be123c 100%);
-      transition: width 0.08s linear;
+      background: linear-gradient(110deg, #fb7185 0%, #e11d48 35%, #be123c 70%, #9f1239 100%);
+      background-size: 220% 220%;
+      box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.30);
+      transition: width 0.22s var(--dd-spring);
       z-index: 0;
       pointer-events: none;
+    }
+    .dd-hold-btn .dd-hold-fill::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: -10px;
+      width: 22px;
+      height: 100%;
+      background: radial-gradient(circle at left center, rgba(255, 255, 255, 0.55), transparent 72%);
+      border-radius: 999px;
+      opacity: 0;
+      transition: opacity 0.15s ease;
     }
     .dd-hold-btn .dd-hold-label {
       position: relative;
       z-index: 1;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
       pointer-events: none;
+      white-space: nowrap;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
     }
     .dd-hold-btn.is-holding {
       color: #ffffff !important;
-      border-color: #9f1239 !important;
-      transform: scale(0.97);
-      box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.22);
+      border-color: #fda4af !important;
+      transform: perspective(600px) translate3d(0, 1.5px, -2px) scale(0.965);
+      animation: ddHoldPulseRing 0.9s ease-out infinite;
     }
     .dd-hold-btn.is-holding .dd-hold-fill {
       width: 100%;
       transition: width 1500ms linear;
+      animation: ddLiquidWave 1.2s ease-in-out infinite;
+    }
+    .dd-hold-btn.is-holding .dd-hold-fill::after {
+      opacity: 1;
     }
     .dd-hold-btn.is-done {
-      background: #e11d48 !important;
+      background: linear-gradient(135deg, #e11d48 0%, #9f1239 100%) !important;
       color: #fff !important;
-      border-color: #9f1239 !important;
+      border-color: #fda4af !important;
+      transform: scale(1.03);
+      box-shadow: 0 10px 24px -6px rgba(225, 29, 72, 0.60) !important;
     }
 
-    /* === DESKTOP FULL-WIDTH DASHBOARD & CALM PRELOADER FIX === */
-    @media (min-width: 1024px) {
-      .max-w-7xl { max-width: 100% !important; }
-      .max-w-6xl { max-width: 100% !important; }
-      main.flex-1 { width: 100% !important; max-width: 100% !important; }
+    /* === PRINT SAFETY: ALWAYS CRISP PURE WHITE PAPER === */
+    .challan-copy, #printable-id-card-box, #teacher-salary-slip-sheet, #grand-result-card-sheet, .dd-print-safe {
+      background: #FFFFFF !important;
+      color: #0F172A !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
     }
-    .taleem-orbit-ring { animation-duration: 2.8s !important; }
-    .taleem-orbit-ring-inner { animation-duration: 4.2s !important; }
+    .challan-copy *, #printable-id-card-box *, #teacher-salary-slip-sheet *, #grand-result-card-sheet *, .dd-print-safe * {
+      color: #0F172A;
+    }
+    @media print {
+      html, body, #app, #print-root {
+        background: #FFFFFF !important;
+        background-image: none !important;
+        color: #0F172A !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        box-shadow: none !important;
+      }
+      #print-root *, .challan-copy, .challan-copy *, #printable-id-card-box, #printable-id-card-box *, #teacher-salary-slip-sheet, #teacher-salary-slip-sheet *, #grand-result-card-sheet, #grand-result-card-sheet * {
+        background-image: none !important;
+        color: #0F172A !important;
+        box-shadow: none !important;
+        text-shadow: none !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
 <body class="bg-zinc-950 text-slate-800 antialiased min-h-screen">
@@ -1343,10 +1724,72 @@
 
     let unsubscribeInstSnapshot = null;
 
-    function applyCloudPayload(data, expectedInstId = null) {
+    const DD_SAFETY_BACKUP_KEY = 'darsdesk_safety_backups_v1';
+    let __ddPendingCloudRender = false;
+    let __ddCloudWritePending = false;
+    let __ddLastCloudErrorToastAt = 0;
+
+    function saveLocalSafetyBackup(reason, targetState = state) {
+      try {
+        if (!targetState) return;
+        const instKey = targetState._instId || activeInstituteId || DEFAULT_INST_ID;
+        const raw = localStorage.getItem(DD_SAFETY_BACKUP_KEY);
+        const all = raw ? JSON.parse(raw) : {};
+        const list = Array.isArray(all[instKey]) ? all[instKey] : [];
+        const snapshot = {
+          ts: Date.now(),
+          reason: String(reason || 'auto'),
+          studentCount: Array.isArray(targetState.students) ? targetState.students.length : 0,
+          teacherCount: Array.isArray(targetState.teachers) ? targetState.teachers.length : 0,
+          data: {
+            teachers: targetState.teachers || [],
+            students: targetState.students || [],
+            rtsRounds: targetState.rtsRounds || [],
+            rtsTests: targetState.rtsTests || {},
+            rtsMarks: targetState.rtsMarks || {},
+            academyAccounts: targetState.academyAccounts || [],
+            timetable: targetState.timetable || [],
+            subscriptions: targetState.subscriptions || [],
+            deletedRecords: targetState.deletedRecords || []
+          }
+        };
+        list.unshift(snapshot);
+        all[instKey] = list.slice(0, 5);
+        localStorage.setItem(DD_SAFETY_BACKUP_KEY, JSON.stringify(all));
+      } catch (e) {}
+    }
+
+    function isUserActivelyEditingUI() {
+      try {
+        const modal = document.getElementById('modal-backdrop');
+        if (modal && !modal.classList.contains('hidden')) return true;
+        const ae = document.activeElement;
+        if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return true;
+      } catch (e) {}
+      return false;
+    }
+
+    function applyCloudPayload(data, expectedInstId = null, snapMeta = null) {
       if (!data) return;
       if (expectedInstId && expectedInstId !== activeInstituteId) return;
+      // Guard against stale server snapshots overwriting fresher local edits
+      if (snapMeta && snapMeta.hasPendingWrites) return;
+      const incomingTs = Number(data.updatedAt) || 0;
+      const localTs = Number(state._localUpdatedAt) || 0;
+      if (incomingTs > 0 && localTs > incomingTs && __ddCloudWritePending) {
+        console.warn('[DarsDesk Data-Safe] Skipped older cloud snapshot (local changes are newer).');
+        return;
+      }
+      // Safety backup before replacing if cloud payload would reduce student/teacher count
+      const prevStuCount = Array.isArray(state.students) ? state.students.length : 0;
+      const prevTchCount = Array.isArray(state.teachers) ? state.teachers.length : 0;
+      const nextStuCount = Array.isArray(data.students) ? data.students.length : prevStuCount;
+      const nextTchCount = Array.isArray(data.teachers) ? data.teachers.length : prevTchCount;
+      if ((prevStuCount > 0 && nextStuCount < prevStuCount) || (prevTchCount > 0 && nextTchCount < prevTchCount)) {
+        saveLocalSafetyBackup('pre_cloud_shrink', state);
+      }
       state._instId = activeInstituteId;
+      if (incomingTs > 0) state._lastCloudUpdatedAt = incomingTs;
       if (Array.isArray(data.teachers)) state.teachers = data.teachers;
       if (Array.isArray(data.students)) state.students = data.students;
       if (Array.isArray(data.rtsRounds)) {
@@ -1379,7 +1822,12 @@
         localStorage.setItem(getInstituteStorageKey(activeInstituteId), JSON.stringify(state));
       } catch (e) {}
       persistActiveSession();
-      render();
+      if (isUserActivelyEditingUI()) {
+        __ddPendingCloudRender = true;
+      } else {
+        __ddPendingCloudRender = false;
+        render();
+      }
     }
 
     function attachInstituteFirestoreListener(instId) {
@@ -1392,21 +1840,25 @@
       const docRef = fbDb.collection('academies').doc(getInstituteDocId(listenerInstId));
       cloudInstLoadedForId = '';
       cloudInstHasServerDoc = false;
+      ddBeginSkeleton('cloud', 2200);
       unsubscribeInstSnapshot = docRef.onSnapshot((snap) => {
         if (listenerInstId !== activeInstituteId) return;
         cloudSyncStatus = 'live';
+        ddEndSkeleton('cloud');
         if (snap.exists) {
           cloudInstLoadedForId = listenerInstId;
           cloudInstHasServerDoc = true;
-          applyCloudPayload(snap.data(), listenerInstId);
+          applyCloudPayload(snap.data(), listenerInstId, snap.metadata || null);
         } else if (!snap.metadata || !snap.metadata.fromCache) {
           // Safe: mark loaded without blindly overwriting any server document
           cloudInstLoadedForId = listenerInstId;
           cloudInstHasServerDoc = false;
+          render();
         }
       }, (err) => {
         if (listenerInstId !== activeInstituteId) return;
         cloudSyncStatus = 'local';
+        ddEndSkeleton('cloud');
         render();
       });
     }
@@ -1720,18 +2172,41 @@
     function saveState(syncCloud = true, forceWrite = false) {
       if (state._instId && state._instId !== activeInstituteId) return;
       state._instId = activeInstituteId;
+      state._localUpdatedAt = Date.now();
       sanitizeTenantSiteSettings(activeInstituteId, state);
       stampStateEntryTimestamps(state);
       try {
         localStorage.setItem(getInstituteStorageKey(activeInstituteId), JSON.stringify(state));
-      } catch (e) {}
+      } catch (e) {
+        console.error('[DarsDesk] localStorage save failed:', e);
+        showToast('Local storage full! Delete old photos/logs to keep data safe.', 'error');
+      }
       if (syncCloud && fbDb && (cloudInstLoadedForId === activeInstituteId || forceWrite)) {
         try {
+          __ddCloudWritePending = true;
           fbDb.collection('academies').doc(getInstituteDocId(activeInstituteId)).set(getSharedCloudPayload(), { merge: true })
-            .then(() => { cloudSyncStatus = 'live'; cloudInstHasServerDoc = true; })
-            .catch(() => { cloudSyncStatus = 'local'; });
-        } catch (e) {}
+            .then(() => {
+              __ddCloudWritePending = false;
+              state._pendingCloudSync = false;
+              cloudSyncStatus = 'live';
+              cloudInstHasServerDoc = true;
+            })
+            .catch((err) => {
+              __ddCloudWritePending = false;
+              state._pendingCloudSync = true;
+              cloudSyncStatus = 'local';
+              const now = Date.now();
+              if (now - __ddLastCloudErrorToastAt > 15000) {
+                __ddLastCloudErrorToastAt = now;
+                showToast('Saved locally. Cloud sync will retry automatically when online.', 'info');
+              }
+            });
+        } catch (e) {
+          __ddCloudWritePending = false;
+          state._pendingCloudSync = true;
+        }
       } else if (syncCloud && fbDb && cloudInstLoadedForId !== activeInstituteId) {
+        state._pendingCloudSync = true;
         console.warn('[DarsDesk Data-Safe] Blocked institute cloud write before initial snapshot loaded for', activeInstituteId);
       }
     }
@@ -1770,7 +2245,8 @@
       const el = document.createElement('div');
       el.id = id;
       el.className = `${colors} pointer-events-auto rounded-xl shadow-lg px-4 py-3 text-sm font-medium flex items-center justify-between gap-3 transition-all`;
-      el.innerHTML = `<span>${message}</span><button onclick="this.parentElement.remove()" class="opacity-80 hover:opacity-100 text-xs font-bold">✕</button>`;
+      const safeMsg = (typeof escapeHtml === 'function') ? escapeHtml(String(message ?? '')) : String(message ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      el.innerHTML = `<span>${safeMsg}</span><button type="button" onclick="this.parentElement.remove()" class="no-3d opacity-80 hover:opacity-100 text-xs font-bold px-1">✕</button>`;
       container.appendChild(el);
       setTimeout(() => {
         if (el && el.parentElement) el.remove();
@@ -1791,6 +2267,10 @@
       const backdrop = document.getElementById('modal-backdrop');
       backdrop.classList.add('hidden');
       backdrop.classList.remove('flex');
+      if (__ddPendingCloudRender) {
+        __ddPendingCloudRender = false;
+        setTimeout(() => { if (!isUserActivelyEditingUI()) render(); }, 60);
+      }
     }
 
     function getCurrentEntity() {
@@ -1803,9 +2283,9 @@
         return { id: 'ADMIN-01', name: `${inst ? inst.name : "Academy"} — Admin`, email: inst ? inst.adminPhone : '', subjects: [], classes: [] };
       }
       if (state.currentUser.role === 'teacher') {
-        return state.teachers.find(t => t.id === state.currentUser.id) || state.teachers[0];
+        return state.teachers.find(t => t.id === state.currentUser.id) || null;
       }
-      return state.students.find(s => s.id === state.currentUser.id) || state.students[0];
+      return state.students.find(s => s.id === state.currentUser.id) || null;
     }
 
     function getStudentRTSSummary(student) {
@@ -2704,10 +3184,14 @@
     }
 
     function setTab(tab) {
-      if (state.activeTab !== tab) pushNavStep();
+      const changed = state.activeTab !== tab;
+      if (changed) pushNavStep();
       state.activeTab = tab;
       state.sidebarOpen = false;
       saveState();
+      if (changed && state.currentUser) {
+        ddBeginSkeleton('tab', 200);
+      }
       render();
       scrollToTopInstant();
     }
@@ -5113,7 +5597,7 @@
               <button type="button" onclick="applyModalStudentAttendance('${stu.id}', 'Absent')" class="py-2.5 px-2 rounded-xl text-xs font-extrabold border-2 transition ${curStatus === 'Absent' ? 'bg-rose-600 text-white border-rose-700 shadow' : 'bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-300'}">❌ Absent</button>
               <button type="button" onclick="applyModalStudentAttendance('${stu.id}', 'Leave')" class="py-2.5 px-2 rounded-xl text-xs font-extrabold border-2 transition ${curStatus === 'Leave' ? 'bg-amber-500 text-white border-amber-600 shadow' : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'}">📝 Leave</button>
             </div>
-            ${curRec ? `<button type="button" onclick="clearModalStudentAttendanceDate('${stu.id}')" class="w-full py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-600">🗑️ Remove Entry for ${escapeHtml(dateStr)}</button>` : ''}
+            ${curRec ? ddRenderHoldDeleteButton('', `Hold to Remove Entry (${dateStr})`, `clearModalStudentAttendanceDate('${stu.id}')`, 'w-full py-2 rounded-xl text-[11px] font-extrabold') : ''}
           </div>
 
           ${recentRows.length ? `
@@ -5166,17 +5650,17 @@
             </div>
             <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
           </div>
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
-              <input id="add-stu-name" required placeholder="e.g., Ali Hassan" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+              <input id="add-stu-name" required placeholder="e.g., Ali Hassan" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Roll No (Optional)</label>
-              <input id="add-stu-roll" placeholder="Optional" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+              <input id="add-stu-roll" placeholder="Optional" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Gender (For Boys/Girls Events)</label>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Gender (Events)</label>
               <select id="add-stu-gender" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 font-semibold">
                 <option value="Male">Boy (Male)</option>
                 <option value="Female">Girl (Female)</option>
@@ -5192,11 +5676,11 @@
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Monthly Fee (PKR)</label>
-                <input id="add-stu-fee" type="number" value="6500" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                <input id="add-stu-fee" type="number" min="0" value="6500" required oninput="updateAddStuNetFeePreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white" />
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Discount (PKR, 0 = None)</label>
-                <input id="add-stu-discount" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Discount (PKR)</label>
+                <input id="add-stu-discount" type="number" min="0" value="0" oninput="updateAddStuNetFeePreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono bg-white" />
               </div>
             </div>
           </div>
@@ -5212,11 +5696,21 @@
               <p class="text-[10px] text-slate-500 mt-0.5">Auto-fills last 4 digits of phone; you can change it anytime.</p>
             </div>
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Class</label>
-            <select id="add-stu-class" onchange="autoSelectStreamSubjects(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 font-semibold">
-              ${CLASS_CATALOG.map(c => `<option value="${c}">${c}</option>`).join('')}
-            </select>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Class</label>
+              <select id="add-stu-class" onchange="autoSelectStreamSubjects(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 font-semibold">
+                ${CLASS_CATALOG.map(c => `<option value="${c}">${c}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Admission Date</label>
+              <input id="add-stu-admission" type="date" value="${new Date().toISOString().slice(0, 10)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white" />
+            </div>
+          </div>
+          <div id="add-stu-net-fee-preview" class="text-[11px] font-bold text-emerald-700 bg-emerald-50/80 border border-emerald-200/80 rounded-xl px-3 py-1.5 flex items-center justify-between">
+            <span>Net Payable Monthly Fee</span>
+            <span class="font-mono text-xs">Rs. 6,500 / month</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -5271,9 +5765,11 @@
       } else {
         stuUsername = generateUniqueStudentUsername(name, activeInstituteId);
       }
-      const rawMonthlyFee = Number(document.getElementById('add-stu-fee').value) || 6500;
+      const rawFeeStr = (document.getElementById('add-stu-fee')?.value ?? '').toString().trim();
+      const rawMonthlyFee = rawFeeStr === '' ? 6500 : Math.max(0, Number(rawFeeStr) || 0);
       const feeDiscount = Math.max(0, Number(document.getElementById('add-stu-discount')?.value) || 0);
       const monthlyFee = Math.max(0, rawMonthlyFee - feeDiscount);
+      const admissionDate = (document.getElementById('add-stu-admission')?.value || new Date().toISOString().slice(0, 10));
       const classId = document.getElementById('add-stu-class').value;
       const guardian = document.getElementById('add-stu-guardian').value.trim();
       const prevInstitute = (document.getElementById('add-stu-prev-inst')?.value || '').trim();
@@ -5282,10 +5778,10 @@
         showToast('Please select at least one subject', 'error');
         return;
       }
-      const id = 'STU-2026-' + String(state.students.length + 11);
+      const id = generateUniqueEntityId('STU-2026-', state.students);
       const email = name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@student.darsdesk.pk';
       state.students.push({
-        id, name, phone, gender, feeDiscount, username: stuUsername, password: customStuPassword, email, classId, rollNo, prevInstitute, eventCharges: [],
+        id, name, phone, gender, feeDiscount, admissionDate, username: stuUsername, password: customStuPassword, email, classId, rollNo, prevInstitute, eventCharges: [],
         session: '6-Month RTS Term (Jul – Dec 2026)',
         guardian,
         subjects,
@@ -6298,6 +6794,7 @@
     }
 
     function executeDeleteEntity(role, id) {
+      saveLocalSafetyBackup('before_delete_' + role, state);
       if (!state.deletedRecords) state.deletedRecords = [];
       purgeExpiredDeletedRecords();
       const nowMs = Date.now();
@@ -6810,7 +7307,7 @@
         return;
       }
       openModal(`
-        <form onsubmit="confirmDeleteInstituteWithCreds(event, '${inst.id}')" class="p-6 space-y-4">
+        <form id="del-inst-verify-form" onsubmit="confirmDeleteInstituteWithCreds(event, '${inst.id}')" class="p-6 space-y-4">
           <div class="flex items-center justify-between border-b border-rose-100 pb-3">
             <div class="flex items-center gap-2.5">
               <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-lg font-extrabold">🛡️</div>
@@ -6839,24 +7336,48 @@
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">Cancel</button>
-            <button type="button" data-orig-label="Hold to Delete Institute" data-holding-label="Keep holding..." class="dd-hold-btn px-5 py-2.5 rounded-xl text-xs font-extrabold shadow-sm" onpointerdown="const f=document.getElementById('del-inst-verify-form'); if(f){ const inputs=[...f.querySelectorAll('input[required]')]; const empty=inputs.find(el=>!(el.value||'').trim()); if(empty){ event.preventDefault(); empty.focus(); empty.classList.add('ring-2','ring-rose-500','border-rose-500'); showToast('Pehle Admin username aur password darj karein!','error'); return false; } } ddStartHold(event, this, function(){ const f=document.getElementById('del-inst-verify-form'); if(f && !f.checkValidity()){ f.reportValidity(); return false; } if(f && f.requestSubmit) f.requestSubmit(); else confirmDeleteInstituteWithCreds(null, '${instId}'); return false; })" onpointerup="ddCancelHold(this)" onpointerleave="ddCancelHold(this)" onpointercancel="ddCancelHold(this)" oncontextmenu="return false;"><span class="dd-hold-fill"></span><span class="dd-hold-label"><span>🗑️</span><span class="dd-hold-text">Hold to Delete Institute</span></span></button>
+            <button type="button" data-orig-label="Hold to Delete Institute" data-holding-label="Keep holding..." class="dd-hold-btn px-5 py-2.5 rounded-xl text-xs font-extrabold shadow-sm" onpointerdown="ddStartHold(event, this, function(){ return confirmDeleteInstituteWithCreds(null, '${inst.id}'); }, validateDeleteInstituteInputs)" onpointerup="ddCancelHold(this)" onpointerleave="ddCancelHold(this)" onpointercancel="ddCancelHold(this)" oncontextmenu="return false;"><span class="dd-hold-fill"></span><span class="dd-hold-label"><span>🗑️</span><span class="dd-hold-text">Hold to Delete Institute</span></span></button>
           </div>
         </form>
       `);
     }
 
+    function validateDeleteInstituteInputs() {
+      const userEl = document.getElementById('del-inst-creator-user');
+      const passEl = document.getElementById('del-inst-creator-pass');
+      const userVal = String(userEl?.value || '').trim();
+      const passVal = String(passEl?.value || '').trim();
+      if (userEl) userEl.classList.remove('ring-2', 'ring-rose-500');
+      if (passEl) passEl.classList.remove('ring-2', 'ring-rose-500');
+      if (!userVal || !passVal) {
+        if (!userVal && userEl) userEl.classList.add('ring-2', 'ring-rose-500');
+        if (!passVal && passEl) passEl.classList.add('ring-2', 'ring-rose-500');
+        const focusTarget = !userVal ? userEl : passEl;
+        if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus();
+        showToast('Please enter Admin username and password first!', 'error');
+        return false;
+      }
+      return true;
+    }
+
     function confirmDeleteInstituteWithCreds(e, instId) {
-      e.preventDefault();
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      if (!validateDeleteInstituteInputs()) return false;
+      const userEl = document.getElementById('del-inst-creator-user');
+      const passEl = document.getElementById('del-inst-creator-pass');
       const norm = s => String(s || '').trim().replace(/[-\s]/g, '');
-      const enteredUser = norm(document.getElementById('del-inst-creator-user')?.value || '');
-      const enteredPass = String(document.getElementById('del-inst-creator-pass')?.value || '').trim();
+      const enteredUser = norm(userEl?.value || '');
+      const enteredPass = String(passEl?.value || '').trim();
       const superCred = (saasRegistry && saasRegistry.superAdminCredentials) || { phone: '123456789', password: '12345' };
       if (enteredUser !== norm(superCred.phone) || enteredPass !== String(superCred.password || '')) {
+        if (userEl) userEl.classList.add('ring-2', 'ring-rose-500');
+        if (passEl) passEl.classList.add('ring-2', 'ring-rose-500');
         showToast('Incorrect Creator Admin username or password. Institute was NOT deleted.', 'error');
-        return;
+        return false;
       }
       closeModal();
       deleteSaasInstitute(instId);
+      return true;
     }
 
     function getSubscriptionConfig() {
@@ -7076,7 +7597,7 @@
                         <input type="number" id="plan-days-${idx}" value="${Number(p.durationDays) || 30}" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
                       </div>
                       <div class="col-span-6 sm:col-span-1 text-right pt-3">
-                        <button type="button" onclick="deleteCreatorSubPlan(${idx})" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 font-bold text-xs">✕</button>
+                        ${ddRenderHoldDeleteButton('', 'Hold', `deleteCreatorSubPlan(${idx})`, 'px-2.5 py-1 rounded-lg text-[10px] font-extrabold')}
                       </div>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200">
@@ -8065,7 +8586,7 @@
               </div>
               <div class="flex gap-2">
                 <button type="submit" class="flex-1 py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold">Publish Global Notice</button>
-                <button type="button" onclick="clearGlobalCreatorNotice()" class="py-2 px-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">Clear</button>
+                ${ddRenderHoldDeleteButton('', 'Hold to Clear', `clearGlobalCreatorNotice()`, 'py-2 px-3 rounded-xl text-xs font-extrabold')}
               </div>
             </div>
           </form>
@@ -8188,7 +8709,7 @@
               </div>
               <div>
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 border" style="background: ${cTheme.badgeBg}; color: ${cTheme.accentText}; border-color: ${cTheme.borderHex};">
-                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v3.2 • FULL-WIDTH & FIXED
+                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v3.1 • HOLD-TO-DELETE
                 </div>
                 <h2 class="text-xl font-extrabold" style="color: ${cTheme.accentText};">${escapeHtml(cCfg.brandTitle || 'Creator Master Control Center')}</h2>
                 <p class="text-xs text-zinc-300 mt-0.5">${escapeHtml(cCfg.brandSubtitle || 'Manage institute portals, Admin usernames/passwords, instant locks, and countdown block timers.')}</p>
@@ -8382,7 +8903,7 @@
               </div>
               <div class="flex flex-wrap gap-2 pt-1">
                 <button type="submit" class="px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-black text-amber-300 text-xs font-extrabold shadow-sm">Save &amp; Publish Event Banner</button>
-                <button type="button" onclick="clearCreatorEventBanner()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Turn Off Banner</button>
+                ${ddRenderHoldDeleteButton('', 'Hold to Turn Off', `clearCreatorEventBanner()`, 'px-4 py-2.5 rounded-xl text-xs font-extrabold')}
               </div>
             </form>
           </div>
@@ -8905,7 +9426,7 @@
                 <button onclick="openAutoGenerateTimetableModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">⚡ Auto-Generate Week</button>
                 <button onclick="openAddTimetableSlotModal()" class="px-3.5 py-2 rounded-xl bg-[#004799] hover:bg-[#003575] text-white text-xs font-bold">+ Add Period</button>
                 <button onclick="printClassTimetable('${selCls}')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">🖨️ Print</button>
-                ${slots.length > 0 ? `<button onclick="clearClassTimetable('${escapeHtml(selCls)}')" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">Clear</button>` : ''}
+                ${slots.length > 0 ? ddRenderHoldDeleteButton('', 'Hold to Clear', `clearClassTimetable('${escapeHtml(selCls)}')`, 'px-3 py-2 rounded-xl text-xs font-extrabold') : ''}
               </div>
             </div>
 
@@ -9517,7 +10038,7 @@
                     <button type="button" onclick="updateStudentEventChargeStatus('${stu.id}', '${c.id}', 'Paid')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${c.status === 'Paid' ? 'bg-emerald-600 text-white' : 'bg-white border border-emerald-300 text-emerald-700'}">Paid</button>
                     <button type="button" onclick="updateStudentEventChargeStatus('${stu.id}', '${c.id}', 'Unpaid')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${c.status === 'Unpaid' ? 'bg-rose-600 text-white' : 'bg-white border border-rose-300 text-rose-700'}">Unpaid</button>
                     <button type="button" onclick="updateStudentEventChargeStatus('${stu.id}', '${c.id}', 'Waived')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${c.status === 'Waived' ? 'bg-sky-600 text-white' : 'bg-white border border-sky-300 text-sky-700'}">Waived (Free)</button>
-                    <button type="button" onclick="deleteStudentEventCharge('${stu.id}', '${c.id}')" class="px-2 py-1 rounded-lg bg-white border border-rose-200 text-rose-600 text-[11px] font-bold">🗑️</button>
+                    ${ddRenderHoldDeleteButton('', 'Hold Delete', `deleteStudentEventCharge('${stu.id}', '${c.id}')`, 'px-2.5 py-1 rounded-lg text-[10px] font-extrabold')}
                   </div>
                 </div>
               `).join('');
@@ -10539,7 +11060,7 @@
                       <td class="px-4 py-2.5 text-right">
                         <div class="inline-flex items-center gap-1.5">
                           <button onclick="openEditAccountEntryModal('${item.id}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#004799] border border-blue-200 text-xs font-semibold">Edit</button>
-                          <button onclick="deleteAcademyAccountEntry('${item.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold">Delete</button>
+                          ${ddRenderHoldDeleteButton('', 'Hold Delete', `deleteAcademyAccountEntry('${item.id}')`, 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold')}
                         </div>
                       </td>
                     </tr>
@@ -10982,7 +11503,7 @@
                             <button onclick="renewSubscription('${sub.id}')" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#004799] border border-blue-200 text-[11px] font-semibold">Renew</button>
                             <button onclick="printSubscriptionReceipt('${sub.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-semibold">Print</button>
                             <button onclick="sendSubscriptionWhatsApp('${sub.id}')" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">WhatsApp</button>
-                            <button onclick="deleteSubscription('${sub.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold">Delete</button>
+                            ${ddRenderHoldDeleteButton('', 'Hold Delete', `deleteSubscription('${sub.id}')`, 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold')}
                           </div>
                         </td>
                       </tr>
@@ -11102,7 +11623,7 @@
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50">Cancel</button>
-            <button onclick="executeClearTrashBin()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow">Clear Bin Now</button>
+            ${ddRenderHoldDeleteButton('', 'Hold to Clear Bin Now', `executeClearTrashBin()`, 'px-5 py-2.5 rounded-xl text-xs font-extrabold')}
           </div>
         </div>
       `);
@@ -11938,9 +12459,7 @@
                 <button onclick="restoreSelectedTrash()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow flex items-center gap-1">
                   <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Restore Selected (${trashSelectedIds.length})
                 </button>
-                <button onclick="deleteSelectedTrash()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow flex items-center gap-1">
-                  <i data-lucide="x-circle" class="w-3.5 h-3.5"></i> Delete Selected (${trashSelectedIds.length})
-                </button>
+                ${ddRenderHoldDeleteButton('', `Hold Delete (${trashSelectedIds.length})`, `deleteSelectedTrash()`, 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold')}
               ` : ''}
             </div>
           </div>
@@ -11991,9 +12510,7 @@
                                 <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Restore
                               </button>
                             ` : ''}
-                            <button onclick="permanentlyDeleteTrashItem('${l.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[11px] font-bold flex items-center gap-1" title="Delete Forever">
-                              <i data-lucide="trash-2" class="w-3 h-3"></i> Delete
-                            </button>
+                            ${ddRenderHoldDeleteButton('', 'Hold Delete', `permanentlyDeleteTrashItem('${l.id}')`, 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold')}
                           </div>
                         </td>
                       </tr>
@@ -12213,9 +12730,7 @@
                       <div class="flex items-center justify-between pt-2 border-t border-slate-100">
                         <span class="text-[11px] text-slate-400 font-medium">By ${p.uploadedBy}</span>
                         ${canDelete ? `
-                          <button onclick="deleteGalleryPhoto('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold flex items-center gap-1">
-                            <i data-lucide="trash-2" class="w-3 h-3"></i> Delete
-                          </button>
+                          ${ddRenderHoldDeleteButton('', 'Hold Delete', `deleteGalleryPhoto('${p.id}')`, 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold')}
                         ` : ''}
                       </div>
                     </div>
@@ -14531,7 +15046,7 @@
               </div>
             </header>
 
-            <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-4">
+            <main class="flex-1 px-4 sm:px-6 lg:px-6 py-4 sm:py-5 w-full space-y-4">
               ${instWarn ? `
                 <div class="rounded-2xl border-2 border-amber-400 bg-amber-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
                   <div class="flex items-center gap-3">
@@ -15280,7 +15795,7 @@ function buildStudentAiReply(student, rawQuery) {
         pushAiMessage('ai', `Ji! <strong>${escapeHtml(t.name)}</strong> ki maujooda base salary <strong>${formatPKR(t.baseSalary || 0)}</strong> hai.<br>Nayi monthly salary kitni rakhni hai? <em>(maslan: 65000)</em>`);
       } else if (flowType === 'delete_teacher') {
         aiChatState.pendingAdminFlow = { type: 'delete_teacher', step: 'confirm', teacherId: t.id };
-        pushAiMessage('ai', `Kya aap waqai <strong>${escapeHtml(t.name)}</strong> ko delete karna chahte hain? (Data Deletion Audit Log mein mehfooz rahega)<div class="flex gap-2 mt-2"><button onclick="submitAiQuery('yes confirm delete')" class="px-3 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold">Yes, Delete</button><button onclick="submitAiQuery('cancel')" class="px-3 py-1 rounded-lg bg-slate-200 text-slate-800 text-[11px] font-bold">Cancel</button></div>`);
+        pushAiMessage('ai', `Kya aap waqai <strong>${escapeHtml(t.name)}</strong> ko delete karna chahte hain? (Data Deletion Audit Log mein mehfooz rahega)<div class="flex gap-2 mt-2">${ddRenderHoldDeleteButton('', 'Hold to Confirm Delete', `submitAiQuery('yes confirm delete')`, 'px-3 py-1 rounded-lg text-[11px] font-extrabold')}<button onclick="submitAiQuery('cancel')" class="px-3 py-1 rounded-lg bg-slate-200 text-slate-800 text-[11px] font-bold">Cancel</button></div>`);
       }
       render();
       setTimeout(() => { const b = document.getElementById('ai-chat-messages'); if (b) b.scrollTop = b.scrollHeight; }, 30);
@@ -15340,9 +15855,15 @@ function buildStudentAiReply(student, rawQuery) {
             const monthlyFee = amtMatch ? Number(amtMatch[0]) : 6500;
             const clsMatch = CLASS_CATALOG.find(c => ql.includes(c.toLowerCase()) || (ql.includes('10') && c.includes('10th')) || (ql.includes('9') && c.includes('9th')) || (ql.includes('11') && c.includes('11th')) || (ql.includes('12') && c.includes('12th')));
             const classId = clsMatch || CLASS_CATALOG[0];
-            const id = 'STU-2026-' + String((state.students || []).length + 11);
+            const id = generateUniqueEntityId('STU-2026-', state.students || []);
+            const aiStuPhoneDigits = String(flow.data.phone || '').replace(/\D/g, '');
+            const aiStuUsername = generateUniqueStudentUsername(flow.data.name, activeInstituteId);
+            const aiStuPassword = aiStuPhoneDigits.length >= 4 ? aiStuPhoneDigits.slice(-4) : '1234';
             const stuObj = {
               id, name: flow.data.name, phone: flow.data.phone,
+              gender: 'Male', feeDiscount: 0, eventCharges: [],
+              admissionDate: new Date().toISOString().slice(0, 10),
+              username: aiStuUsername, password: aiStuPassword,
               email: flow.data.name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@student.darsdesk.pk',
               classId, rollNo: '', prevInstitute: '',
               session: '6-Month RTS Term (Jul – Dec 2026)', guardian: '',
@@ -15420,7 +15941,7 @@ function buildStudentAiReply(student, rawQuery) {
             if (matches.length === 1) {
               flow.teacherId = matches[0].id;
               flow.step = 'confirm';
-              return `Kya aap waqai <strong>${escapeHtml(matches[0].name)}</strong> ko delete karna chahte hain?<div class="flex gap-2 mt-2"><button onclick="submitAiQuery('yes confirm delete')" class="px-3 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold">Yes, Delete</button><button onclick="submitAiQuery('cancel')" class="px-3 py-1 rounded-lg bg-slate-200 text-slate-800 text-[11px] font-bold">Cancel</button></div>`;
+              return `Kya aap waqai <strong>${escapeHtml(matches[0].name)}</strong> ko delete karna chahte hain?<div class="flex gap-2 mt-2">${ddRenderHoldDeleteButton('', 'Hold to Confirm Delete', `submitAiQuery('yes confirm delete')`, 'px-3 py-1 rounded-lg text-[11px] font-extrabold')}<button onclick="submitAiQuery('cancel')" class="px-3 py-1 rounded-lg bg-slate-200 text-slate-800 text-[11px] font-bold">Cancel</button></div>`;
             }
             return `Kis teacher ko delete karna hai? Sahi naam likhein.`;
           }
@@ -15619,7 +16140,7 @@ function buildStudentAiReply(student, rawQuery) {
         const matches = findTeacherByQuery(q);
         if (matches.length === 1) {
           aiChatState.pendingAdminFlow = { type: 'delete_teacher', step: 'confirm', teacherId: matches[0].id };
-          return `Kya aap waqai <strong>${escapeHtml(matches[0].name)}</strong> ko delete karna chahte hain?<div class="flex gap-2 mt-2"><button onclick="submitAiQuery('yes confirm delete')" class="px-3 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold">Yes, Delete</button><button onclick="submitAiQuery('cancel')" class="px-3 py-1 rounded-lg bg-slate-200 text-slate-800 text-[11px] font-bold">Cancel</button></div>`;
+          return `Kya aap waqai <strong>${escapeHtml(matches[0].name)}</strong> ko delete karna chahte hain?<div class="flex gap-2 mt-2">${ddRenderHoldDeleteButton('', 'Hold to Confirm Delete', `submitAiQuery('yes confirm delete')`, 'px-3 py-1 rounded-lg text-[11px] font-extrabold')}<button onclick="submitAiQuery('cancel')" class="px-3 py-1 rounded-lg bg-slate-200 text-slate-800 text-[11px] font-bold">Cancel</button></div>`;
         }
         aiChatState.pendingAdminFlow = { type: 'delete_teacher', step: 'ask_teacher' };
         const btns = (state.teachers || []).slice(0, 6).map(t =>
@@ -16424,7 +16945,7 @@ function buildStudentAiReply(student, rawQuery) {
         <div class="min-h-screen bg-[#06122B] text-white flex flex-col relative overflow-x-hidden">
           <!-- Compact Mobile-First Sticky Navbar -->
           <header class="sticky top-0 z-40 backdrop-blur-xl bg-[#06122B]/90 border-b border-white/10">
-            <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+            <div class="w-full px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 sm:gap-3 min-w-0">
                 <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white p-1 border-2 border-[#FACC15] shadow-md shrink-0">
                   <img src="${CREATOR_LOGO_SRC}" alt="DarsDesk Logo" class="w-full h-full object-contain rounded-lg" />
@@ -16455,7 +16976,7 @@ function buildStudentAiReply(student, rawQuery) {
               <div class="absolute inset-0 bg-gradient-to-b from-[#06122B]/80 via-[#06122B]/70 to-[#06122B]/95"></div>
             </div>
 
-            <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-10 items-center relative z-10">
+            <div class="w-full px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-10 items-center relative z-10">
               <div class="lg:col-span-7 bg-[#06122B]/70 backdrop-blur-md border border-white/15 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl space-y-3.5 sm:space-y-4 text-center lg:text-left">
                 <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] sm:text-[11px] font-extrabold tracking-wider uppercase">
                   ✨ Complete Academy &amp; School Control
@@ -16507,7 +17028,7 @@ function buildStudentAiReply(student, rawQuery) {
 
           <!-- Comprehensive Highlighted Features Bar -->
           <section id="dd-features" class="py-12 px-3 sm:px-6 bg-white text-slate-900">
-            <div class="max-w-7xl mx-auto">
+            <div class="w-full px-4 lg:px-6">
               <div class="text-center max-w-2xl mx-auto mb-8">
                 <div class="text-[11px] font-extrabold uppercase tracking-widest text-amber-600 mb-1">Complete Features</div>
                 <h2 class="text-xl sm:text-3xl font-black text-[#06122B]">Powerful Control for Every Department</h2>
@@ -16594,7 +17115,15 @@ function buildStudentAiReply(student, rawQuery) {
         }
       } else {
         app.innerHTML = renderDashboard() + renderAiAssistantWidget();
-        if (state.currentUser.role === 'student' && state.activeTab === 'rts') {
+        const mainEl = app.querySelector('main');
+        if (mainEl) {
+          if (ddIsSkeletonVisible()) {
+            mainEl.innerHTML = ddGetSkeletonForTab(state.activeTab);
+          } else {
+            mainEl.classList.add('dd-content-reveal');
+          }
+        }
+        if (!ddIsSkeletonVisible() && state.currentUser.role === 'student' && state.activeTab === 'rts') {
           initStudentRTSChart(getCurrentEntity());
         }
       }
@@ -16607,7 +17136,7 @@ function buildStudentAiReply(student, rawQuery) {
       const el = document.getElementById('academy-preloader');
       if (el) el.classList.add('fade-out');
     }
-    setTimeout(skipDarsDeskSplash, 3000);
+    setTimeout(skipDarsDeskSplash, 1800);
     function syncDeviceLayoutClass() {
       if (!document || !document.body) return;
       const isMobile = window.innerWidth < 768 || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
@@ -16632,19 +17161,32 @@ function buildStudentAiReply(student, rawQuery) {
       __ddActiveHoldBtn = null;
     }
 
-    function ddStartHold(e, btn, callbackFn) {
+    function ddStartHold(e, btn, callbackFn, preValidateFn) {
       if (e && e.button !== undefined && e.button !== 0) return;
       if (e && e.cancelable) e.preventDefault();
       ddCancelHold();
-      __ddActiveHoldBtn = btn;
       if (!btn.dataset.origLabel) {
-        const lbl = btn.querySelector('.dd-hold-text');
-        btn.dataset.origLabel = lbl ? lbl.textContent : 'Hold to Delete';
+        const lblInit = btn.querySelector('.dd-hold-text');
+        btn.dataset.origLabel = lblInit ? lblInit.textContent : 'Hold to Delete';
       }
+      // Run pre-validation BEFORE starting the 1.5s hold fill animation
+      if (typeof preValidateFn === 'function') {
+        try {
+          if (preValidateFn() === false) {
+            ddCancelHold(btn);
+            return;
+          }
+        } catch (err) {
+          console.error('Hold pre-validation error:', err);
+          ddCancelHold(btn);
+          return;
+        }
+      }
+      __ddActiveHoldBtn = btn;
       const lbl = btn.querySelector('.dd-hold-text');
       if (lbl) lbl.textContent = btn.dataset.holdingLabel || 'Keep holding...';
-      // Restart CSS fill transition cleanly
-      btn.classList.remove('is-holding');
+      // Restart CSS fill transition cleanly (0% -> 100% over 1500ms)
+      btn.classList.remove('is-holding', 'is-done');
       void btn.offsetWidth;
       btn.classList.add('is-holding');
 
@@ -16652,19 +17194,21 @@ function buildStudentAiReply(student, rawQuery) {
         __ddHoldTimer = null;
         btn.classList.remove('is-holding');
         __ddActiveHoldBtn = null;
-        let ok = true;
+        let succeeded = false;
         try {
           if (typeof callbackFn === 'function') {
             const res = callbackFn();
-            if (res === false) ok = false;
+            succeeded = (res !== false);
+          } else {
+            succeeded = true;
           }
         } catch (err) {
-          ok = false;
           console.error('Hold action error:', err);
+          succeeded = false;
         }
-        if (ok) {
+        if (succeeded) {
           btn.classList.add('is-done');
-          if (lbl) lbl.textContent = 'Deleted!';
+          if (lbl) lbl.textContent = btn.dataset.doneLabel || 'Deleted!';
           try { if (navigator.vibrate) navigator.vibrate(40); } catch (err) {}
         } else {
           btn.classList.remove('is-done');
@@ -16673,8 +17217,230 @@ function buildStudentAiReply(student, rawQuery) {
       }, Number(btn.dataset.holdMs) || DD_HOLD_DURATION_MS);
     }
 
+    function generateUniqueEntityId(prefix, existingList) {
+      let maxNum = 10;
+      const scan = (arr) => {
+        (arr || []).forEach(item => {
+          if (!item) return;
+          const idStr = String(item.id || item.entityId || (item.entitySnapshot && item.entitySnapshot.id) || '');
+          if (idStr.startsWith(prefix)) {
+            const num = parseInt(idStr.slice(prefix.length), 10);
+            if (!isNaN(num) && num > maxNum) maxNum = num;
+          }
+        });
+      };
+      scan(existingList);
+      scan(state && state.deletedRecords);
+      let candidate = prefix + String(maxNum + 1);
+      const taken = new Set((existingList || []).map(x => x && x.id).filter(Boolean));
+      while (taken.has(candidate)) {
+        maxNum++;
+        candidate = prefix + String(maxNum + 1);
+      }
+      return candidate;
+    }
+
+    function updateAddStuNetFeePreview() {
+      const feeEl = document.getElementById('add-stu-fee');
+      const discEl = document.getElementById('add-stu-discount');
+      const box = document.getElementById('add-stu-net-fee-preview');
+      if (!box) return;
+      const rawFeeStr = (feeEl?.value ?? '').toString().trim();
+      const fee = rawFeeStr === '' ? 0 : Math.max(0, Number(rawFeeStr) || 0);
+      const disc = Math.max(0, Number(discEl?.value) || 0);
+      const net = Math.max(0, fee - disc);
+      const label = net === 0 ? 'Rs. 0 / month (Full Scholarship)' : `Rs. ${net.toLocaleString('en-PK')} / month`;
+      box.innerHTML = `<span>Net Payable Monthly Fee</span><span class="font-mono text-xs">${label}</span>`;
+    }
+
     function ddRenderHoldDeleteButton(idAttr, labelText, onCompleteJs, extraClass = 'px-4 py-2.5 rounded-xl text-xs font-extrabold') {
-      return `<button type="button" data-hold-btn="1" data-orig-label="${escapeHtml(labelText)}" data-holding-label="Keep holding..." class="dd-hold-btn ${extraClass}" onpointerdown="ddStartHold(event, this, function(){ ${onCompleteJs} })" onpointerup="ddCancelHold(this)" onpointerleave="ddCancelHold(this)" onpointercancel="ddCancelHold(this)" oncontextmenu="return false;"><span class="dd-hold-fill"></span><span class="dd-hold-label"><span>🗑️</span><span class="dd-hold-text">${escapeHtml(labelText)}</span></span></button>`;
+      const idPart = idAttr ? `id="${escapeHtml(String(idAttr))}"` : '';
+      return `<button ${idPart} type="button" data-hold-btn="1" data-orig-label="${escapeHtml(labelText)}" data-holding-label="Keep holding..." class="dd-hold-btn ${extraClass}" onpointerdown="ddStartHold(event, this, function(){ ${onCompleteJs} })" onpointerup="ddCancelHold(this)" onpointerleave="ddCancelHold(this)" onpointercancel="ddCancelHold(this)" oncontextmenu="return false;"><span class="dd-hold-fill"></span><span class="dd-hold-label"><span>🗑️</span><span class="dd-hold-text">${escapeHtml(labelText)}</span></span></button>`;
+    }
+
+    // === INTERACTIVE 3D LIQUID CARD TILT (Desktop Pointer) ===
+    (function initLiquid3DTilt() {
+      let activeCard = null;
+      const isTouch = () => window.matchMedia('(hover: none), (pointer: coarse)').matches;
+      document.addEventListener('pointermove', (e) => {
+        if (isTouch()) return;
+        const card = e.target && e.target.closest ? e.target.closest('.saas-3d-card') : null;
+        if (!card) {
+          if (activeCard) {
+            activeCard.classList.remove('dd-tilt-active');
+            activeCard.style.removeProperty('--dd-rx');
+            activeCard.style.removeProperty('--dd-ry');
+            activeCard = null;
+          }
+          return;
+        }
+        if (activeCard && activeCard !== card) {
+          activeCard.classList.remove('dd-tilt-active');
+          activeCard.style.removeProperty('--dd-rx');
+          activeCard.style.removeProperty('--dd-ry');
+        }
+        activeCard = card;
+        const rect = card.getBoundingClientRect();
+        if (rect.width < 40 || rect.height < 40) return;
+        const px = (e.clientX - rect.left) / rect.width;
+        const py = (e.clientY - rect.top) / rect.height;
+        const rx = ((0.5 - py) * 7).toFixed(2);
+        const ry = ((px - 0.5) * 7).toFixed(2);
+        card.style.setProperty('--dd-rx', rx + 'deg');
+        card.style.setProperty('--dd-ry', ry + 'deg');
+        card.style.setProperty('--dd-gx', (px * 100).toFixed(1) + '%');
+        card.style.setProperty('--dd-gy', (py * 100).toFixed(1) + '%');
+        card.classList.add('dd-tilt-active');
+      }, { passive: true });
+      document.addEventListener('pointerleave', () => {
+        if (activeCard) {
+          activeCard.classList.remove('dd-tilt-active');
+          activeCard.style.removeProperty('--dd-rx');
+          activeCard.style.removeProperty('--dd-ry');
+          activeCard = null;
+        }
+      });
+    })();
+
+    // Auto-retry pending cloud writes when internet reconnects
+    window.addEventListener('online', () => {
+      if (state && state._pendingCloudSync && fbDb && cloudInstLoadedForId === activeInstituteId) {
+        saveState(true);
+        showToast('Back online! Syncing saved changes to cloud...', 'success');
+      }
+    });
+
+    // Warn before closing tab if a cloud save is actively in flight
+    window.addEventListener('beforeunload', (e) => {
+      if (__ddCloudWritePending) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    // === SHIMMER SKELETON LOADING ENGINE ===
+    let __ddCloudSkeleton = false;
+    let __ddTabSkeleton = false;
+    let __ddCloudSkeletonTimer = null;
+    let __ddTabSkeletonTimer = null;
+
+    function ddIsSkeletonVisible() {
+      return Boolean(__ddCloudSkeleton || __ddTabSkeleton);
+    }
+
+    function ddBeginSkeleton(kind = 'tab', maxMs = 240) {
+      if (kind === 'cloud') {
+        __ddCloudSkeleton = true;
+        if (__ddCloudSkeletonTimer) clearTimeout(__ddCloudSkeletonTimer);
+        __ddCloudSkeletonTimer = setTimeout(() => {
+          __ddCloudSkeleton = false;
+          __ddCloudSkeletonTimer = null;
+          if (!isUserActivelyEditingUI()) render();
+        }, maxMs);
+      } else {
+        __ddTabSkeleton = true;
+        if (__ddTabSkeletonTimer) clearTimeout(__ddTabSkeletonTimer);
+        __ddTabSkeletonTimer = setTimeout(() => {
+          __ddTabSkeleton = false;
+          __ddTabSkeletonTimer = null;
+          if (!isUserActivelyEditingUI()) render();
+        }, maxMs);
+      }
+    }
+
+    function ddEndSkeleton(kind = 'cloud') {
+      if (kind === 'cloud') {
+        __ddCloudSkeleton = false;
+        if (__ddCloudSkeletonTimer) { clearTimeout(__ddCloudSkeletonTimer); __ddCloudSkeletonTimer = null; }
+      } else {
+        __ddTabSkeleton = false;
+        if (__ddTabSkeletonTimer) { clearTimeout(__ddTabSkeletonTimer); __ddTabSkeletonTimer = null; }
+      }
+    }
+
+    function ddRenderSkeletonKPI() {
+      return `
+        <div class="dd-skeleton-card p-5 space-y-3" style="min-height:112px;">
+          <div class="flex items-center justify-between gap-3">
+            <div class="dd-skeleton h-3.5 w-24"></div>
+            <div class="dd-skeleton h-8 w-8 rounded-xl"></div>
+          </div>
+          <div class="dd-skeleton h-7 w-28"></div>
+          <div class="dd-skeleton h-2.5 w-32 opacity-70"></div>
+        </div>`;
+    }
+
+    function ddRenderSkeletonList(rows = 5) {
+      const items = Array.from({ length: rows }).map(() => `
+        <div class="flex items-center justify-between gap-4 p-4 border-b border-white/10 last:border-b-0">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <div class="dd-skeleton w-10 h-10 rounded-full shrink-0"></div>
+            <div class="space-y-2 flex-1 max-w-sm">
+              <div class="dd-skeleton h-3.5 w-3/4"></div>
+              <div class="dd-skeleton h-2.5 w-1/2 opacity-75"></div>
+            </div>
+          </div>
+          <div class="hidden sm:flex items-center gap-2 shrink-0">
+            <div class="dd-skeleton h-8 w-16 rounded-lg"></div>
+            <div class="dd-skeleton h-8 w-20 rounded-lg"></div>
+          </div>
+        </div>`).join('');
+      return `
+        <div class="dd-skeleton-wrap space-y-5">
+          <div class="dd-skeleton-card p-5 flex items-center justify-between gap-4">
+            <div class="space-y-2.5 flex-1">
+              <div class="dd-skeleton h-6 w-52"></div>
+              <div class="dd-skeleton h-3 w-72 max-w-full opacity-75"></div>
+            </div>
+            <div class="dd-skeleton h-10 w-32 rounded-xl shrink-0"></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            ${ddRenderSkeletonKPI()}${ddRenderSkeletonKPI()}${ddRenderSkeletonKPI()}${ddRenderSkeletonKPI()}
+          </div>
+          <div class="dd-skeleton-card overflow-hidden">${items}</div>
+        </div>`;
+    }
+
+    function ddRenderSkeletonOverview() {
+      return `
+        <div class="dd-skeleton-wrap space-y-5">
+          <div class="dd-skeleton-card p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4" style="min-height:118px;">
+            <div class="space-y-3 flex-1">
+              <div class="dd-skeleton h-3 w-28"></div>
+              <div class="dd-skeleton h-7 w-64 max-w-full"></div>
+              <div class="dd-skeleton h-3 w-80 max-w-full opacity-75"></div>
+            </div>
+            <div class="flex gap-2 shrink-0">
+              <div class="dd-skeleton h-10 w-28 rounded-xl"></div>
+              <div class="dd-skeleton h-10 w-32 rounded-xl"></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            ${ddRenderSkeletonKPI()}${ddRenderSkeletonKPI()}${ddRenderSkeletonKPI()}${ddRenderSkeletonKPI()}
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="dd-skeleton-card p-5 space-y-4" style="min-height:240px;">
+              <div class="dd-skeleton h-4 w-44"></div>
+              <div class="dd-skeleton h-40 w-full rounded-xl"></div>
+            </div>
+            <div class="dd-skeleton-card p-5 space-y-4" style="min-height:240px;">
+              <div class="dd-skeleton h-4 w-40"></div>
+              <div class="space-y-3 pt-2">
+                <div class="dd-skeleton h-10 w-full rounded-xl"></div>
+                <div class="dd-skeleton h-10 w-full rounded-xl"></div>
+                <div class="dd-skeleton h-10 w-5/6 rounded-xl"></div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function ddGetSkeletonForTab(tab) {
+      const t = String(tab || '').toLowerCase();
+      if (t.includes('student') || t.includes('teacher') || t.includes('fee') || t.includes('account') || t.includes('deleted') || t.includes('sub') || t.includes('leave')) {
+        return ddRenderSkeletonList(6);
+      }
+      return ddRenderSkeletonOverview();
     }
 
     window.addEventListener('DOMContentLoaded', () => {
