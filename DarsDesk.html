@@ -517,6 +517,53 @@
         margin: 0 auto !important;
       }
     }
+
+    /* === HOLD-TO-DELETE / HOLD-TO-CONFIRM BUTTON === */
+    .dd-hold-btn {
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+      background: #fff1f2;
+      color: #be123c;
+      border: 1.5px solid #fda4af;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .dd-hold-btn:hover { background: #ffe4e6; border-color: #fb7185; }
+    .dd-hold-btn .dd-hold-fill {
+      position: absolute;
+      inset: 0;
+      width: 0%;
+      background: linear-gradient(90deg, #e11d48 0%, #be123c 100%);
+      transition: width 0.08s linear;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .dd-hold-btn .dd-hold-label {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .dd-hold-btn.is-holding {
+      color: #ffffff !important;
+      border-color: #9f1239 !important;
+      transform: scale(0.97);
+      box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.22);
+    }
+    .dd-hold-btn.is-holding .dd-hold-fill {
+      width: 100%;
+      transition: width 1500ms linear;
+    }
+    .dd-hold-btn.is-done {
+      background: #e11d48 !important;
+      color: #fff !important;
+      border-color: #9f1239 !important;
+    }
   </style>
 </head>
 <body class="bg-zinc-950 text-slate-800 antialiased min-h-screen">
@@ -720,9 +767,7 @@
       return {
         _instId: resolvedInstId,
         currentUser: null,
-        adminCredentials: isPrimary
-          ? { phone: '03707259003', password: '11220011' }
-          : { phone: (instObj && instObj.adminPhone) || '', password: (instObj && instObj.adminPassword) || '' },
+        adminCredentials: { phone: (instObj && instObj.adminPhone) || '', password: (instObj && instObj.adminPassword) || '' },
         activeTab: 'rts',
         sidebarOpen: false,
         desktopSidebarCollapsed: false,
@@ -766,10 +811,10 @@
           instituteNoticeTitle: '',
           instituteNoticeSubtitle: '',
           instituteNoticeStyle: 'blue',
-          academyName: (instObj && instObj.name) || (isPrimary ? "The Achiever's Academy" : 'DarsDesk Institute'),
-          academyTagline: (instObj && instObj.campus) || (isPrimary ? 'Everyone Is An Achiever' : 'Academic Management Portal'),
-          academyAddress: (instObj && instObj.campus) || (isPrimary ? 'Haider Campus, Kareem Park, Lahore' : ''),
-          academyPhone: (instObj && (instObj.phone || instObj.adminPhone)) || (isPrimary ? '0323-7235498' : ''),
+          academyName: (instObj && instObj.name) || 'DarsDesk Institute',
+          academyTagline: (instObj && instObj.campus) || 'Academic Management Portal',
+          academyAddress: (instObj && instObj.campus) || '',
+          academyPhone: (instObj && (instObj.phone || instObj.adminPhone)) || '',
           customLogoDataUrl: '',
           themePreset: 'royal-blue'
         }
@@ -829,27 +874,7 @@
     function getDefaultSaasRegistry() {
       return {
         superAdminCredentials: { phone: '123456789', password: '12345', email: 'yahyaaleem55@gmail.com' },
-        institutes: [
-          {
-            id: DEFAULT_INST_ID,
-            name: "The Achiever's Academy",
-            campus: 'Haider Campus, Kareem Park, Lahore',
-            phone: '0323-7235498',
-            adminPhone: '03707259003',
-            adminPassword: '11220011',
-            locked: false,
-            lockScope: 'full',
-            blockTimerAt: 0,
-            blockTimerScope: 'admin',
-            blockTimerMessage: '',
-            silentLockAt: 0,
-            silentLockScope: 'full',
-            silentLockReason: '',
-            aiKeys: { geminiKey: '', groqKey: '' },
-            isPrimary: true,
-            createdAt: '2026-01-01'
-          }
-        ],
+        institutes: [],
         saasRevenue: [],
         platformSettings: {
           platformName: 'DarsDesk',
@@ -877,17 +902,13 @@
       if (!reg.superAdminCredentials || reg.superAdminCredentials.phone === '03707259003' || reg.superAdminCredentials.phone === '12345678') {
         reg.superAdminCredentials = { ...def.superAdminCredentials };
       }
-      if (!Array.isArray(reg.institutes) || reg.institutes.length === 0) {
-        reg.institutes = def.institutes;
+      if (!Array.isArray(reg.institutes)) {
+        reg.institutes = [];
       } else {
-        let primary = reg.institutes.find(i => i.id === DEFAULT_INST_ID || i.isPrimary || /achiever/i.test(i.name || ''));
-        if (!primary) {
-          reg.institutes.unshift({ ...def.institutes[0] });
-        } else if (!primary._customAdminCreds) {
-          primary.adminPhone = '03707259003';
-          primary.adminPassword = '11220011';
-          if (!primary.lockScope) primary.lockScope = 'full';
-        }
+        reg.institutes.forEach(i => {
+          if (i && !i.lockScope) i.lockScope = 'full';
+          if (i && i.isPrimary) i.isPrimary = false;
+        });
       }
       if (!Array.isArray(reg.saasRevenue)) reg.saasRevenue = [];
       if (!reg.platformSettings || typeof reg.platformSettings !== 'object') {
@@ -908,7 +929,7 @@
         const raw = localStorage.getItem(SAAS_REGISTRY_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.institutes) && parsed.institutes.length > 0) {
+          if (parsed && Array.isArray(parsed.institutes)) {
             return normalizeSaasRegistry(parsed);
           }
         }
@@ -1492,7 +1513,7 @@
           if (snap.exists) {
             cloudRegistryLoaded = true;
             const d = snap.data();
-            if (d && Array.isArray(d.institutes) && d.institutes.length > 0) {
+            if (d && Array.isArray(d.institutes)) {
               saasRegistry.institutes = d.institutes;
               if (d.superAdminCredentials && d.superAdminCredentials.phone && d.superAdminCredentials.phone !== '03707259003' && d.superAdminCredentials.phone !== '12345678') {
                 saasRegistry.superAdminCredentials = d.superAdminCredentials;
@@ -5392,7 +5413,7 @@
                         <span class="font-bold text-slate-900 truncate">${escapeHtml(ev.title)}</span>
                         <span class="text-[11px] text-slate-600 ml-1.5">(${formatPKR(ev.amount)} • ${ev.count} students)</span>
                       </div>
-                      <button type="button" onclick="deleteBulkEventChargeByTitle('${escapeHtml(ev.title).replace(/'/g, "\'")}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold shrink-0">🗑️ Delete All</button>
+                      <button type="button" data-orig-label="Hold to Delete All" data-holding-label="Keep holding..." class="dd-hold-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold shrink-0" onpointerdown="ddStartHold(event, this, function(){ deleteBulkEventChargeByTitle('${escapeHtml(ev.title).replace(/'/g, "\\'")}') })" onpointerup="ddCancelHold(this)" onpointerleave="ddCancelHold(this)" onpointercancel="ddCancelHold(this)" oncontextmenu="return false;"><span class="dd-hold-fill"></span><span class="dd-hold-label"><span>🗑️</span><span class="dd-hold-text">Hold to Delete All</span></span></button>
                     </div>
                   `).join('')}
                 </div>
@@ -6246,7 +6267,7 @@
           </div>
           <div class="flex justify-end gap-2">
             <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
-            <button onclick="executeDeleteEntity('${role}', '${id}')" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Yes, Delete Permanently</button>
+            <button type="button" data-orig-label="Hold to Delete" data-holding-label="Keep holding..." class="dd-hold-btn px-5 py-2 rounded-xl text-xs font-extrabold" onpointerdown="ddStartHold(event, this, function(){ executeDeleteEntity('${role}', '${id}') })" onpointerup="ddCancelHold(this)" onpointerleave="ddCancelHold(this)" onpointercancel="ddCancelHold(this)" oncontextmenu="return false;"><span class="dd-hold-fill"></span><span class="dd-hold-label"><span>🗑️</span><span class="dd-hold-text">Hold to Delete</span></span></button>
           </div>
         </div>
       `);
@@ -6750,25 +6771,30 @@
     }
 
     function deleteSaasInstitute(instId) {
-      const inst = saasRegistry.institutes.find(i => i.id === instId);
-      if (!inst || inst.isPrimary) return;
-      saasRegistry.institutes = saasRegistry.institutes.filter(i => i.id !== instId);
+      const inst = (saasRegistry.institutes || []).find(i => i.id === instId);
+      if (!inst) return;
+      saasRegistry.institutes = (saasRegistry.institutes || []).filter(i => i.id !== instId);
       try { localStorage.removeItem(getInstituteStorageKey(instId)); } catch (e) {}
       try { localStorage.removeItem(getInstituteLogoStorageKey(instId)); } catch (e) {}
       if (fbDb) {
         try { fbDb.collection('academies').doc(getInstituteDocId(instId)).delete().catch(() => {}); } catch (e) {}
+        if (instId === DEFAULT_INST_ID) {
+          try { fbDb.collection('academies').doc('achievers_main_v3').delete().catch(() => {}); } catch (e) {}
+        }
       }
-      saveSaasRegistry();
+      saveSaasRegistry(true, true);
       if (activeInstituteId === instId) {
-        switchActiveInstitute(DEFAULT_INST_ID);
+        const nextInst = (saasRegistry.institutes || [])[0];
+        if (nextInst) switchActiveInstitute(nextInst.id);
+        else { activeInstituteId = ''; state = getDefaultState('INST-NEW'); }
       }
       render();
-      showToast(`${inst.name} and its isolated data removed`);
+      showToast(`${inst.name} and its isolated data permanently deleted!`);
     }
 
     function openDeleteInstituteConfirmModal(instId) {
       const inst = (saasRegistry.institutes || []).find(i => i.id === instId);
-      if (!inst || inst.isPrimary) return;
+      if (!inst) return;
       const cfg = getCreatorSettings();
       if (cfg.requireCredsOnDelete === false) {
         deleteSaasInstitute(instId);
@@ -6804,7 +6830,7 @@
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">Cancel</button>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm">Verify &amp; Delete Permanently</button>
+            <button type="button" data-orig-label="Hold to Delete Institute" data-holding-label="Keep holding..." class="dd-hold-btn px-5 py-2.5 rounded-xl text-xs font-extrabold shadow-sm" onpointerdown="ddStartHold(event, this, function(){ const f = document.getElementById('del-inst-verify-form'); if (f && f.requestSubmit) f.requestSubmit(); else confirmDeleteInstituteWithCreds(null, '${instId}'); })" onpointerup="ddCancelHold(this)" onpointerleave="ddCancelHold(this)" onpointercancel="ddCancelHold(this)" oncontextmenu="return false;"><span class="dd-hold-fill"></span><span class="dd-hold-label"><span>🗑️</span><span class="dd-hold-text">Hold to Delete Institute</span></span></button>
           </div>
         </form>
       `);
@@ -8153,7 +8179,7 @@
               </div>
               <div>
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 border" style="background: ${cTheme.badgeBg}; color: ${cTheme.accentText}; border-color: ${cTheme.borderHex};">
-                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v2.5 • DATA-SAFE
+                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v3.1 • HOLD-TO-DELETE
                 </div>
                 <h2 class="text-xl font-extrabold" style="color: ${cTheme.accentText};">${escapeHtml(cCfg.brandTitle || 'Creator Master Control Center')}</h2>
                 <p class="text-xs text-zinc-300 mt-0.5">${escapeHtml(cCfg.brandSubtitle || 'Manage institute portals, Admin usernames/passwords, instant locks, and countdown block timers.')}</p>
@@ -8263,7 +8289,7 @@
                       </button>
                       <button onclick="copyInstitutePortalLink('${inst.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold">🔗 Link</button>
                       <button onclick="shareInstitutePortalWhatsApp('${inst.id}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">WhatsApp</button>
-                      ${!inst.isPrimary ? `<button onclick="openDeleteInstituteConfirmModal('${inst.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">🗑️ Delete</button>` : ''}
+                      <button onclick="openDeleteInstituteConfirmModal('${inst.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">🗑️ Delete</button>
                     </div>
                   </div>
                 `;
@@ -16580,6 +16606,58 @@ function buildStudentAiReply(student, rawQuery) {
       document.body.classList.toggle('is-desktop-web', !isMobile);
     }
     window.addEventListener('resize', syncDeviceLayoutClass);
+
+    // === GLOBAL HOLD-TO-DELETE / HOLD-TO-CONFIRM ENGINE (1.5s press & hold) ===
+    const DD_HOLD_DURATION_MS = 1500;
+    let __ddHoldTimer = null;
+    let __ddActiveHoldBtn = null;
+
+    function ddCancelHold(btn) {
+      if (__ddHoldTimer) { clearTimeout(__ddHoldTimer); __ddHoldTimer = null; }
+      const target = btn || __ddActiveHoldBtn;
+      if (target) {
+        target.classList.remove('is-holding');
+        const lbl = target.querySelector('.dd-hold-text');
+        if (lbl && target.dataset.origLabel) lbl.textContent = target.dataset.origLabel;
+      }
+      __ddActiveHoldBtn = null;
+    }
+
+    function ddStartHold(e, btn, callbackFn) {
+      if (e && e.button !== undefined && e.button !== 0) return;
+      if (e && e.cancelable) e.preventDefault();
+      ddCancelHold();
+      __ddActiveHoldBtn = btn;
+      if (!btn.dataset.origLabel) {
+        const lbl = btn.querySelector('.dd-hold-text');
+        btn.dataset.origLabel = lbl ? lbl.textContent : 'Hold to Delete';
+      }
+      const lbl = btn.querySelector('.dd-hold-text');
+      if (lbl) lbl.textContent = btn.dataset.holdingLabel || 'Keep holding...';
+      // Restart CSS fill transition cleanly
+      btn.classList.remove('is-holding');
+      void btn.offsetWidth;
+      btn.classList.add('is-holding');
+
+      __ddHoldTimer = setTimeout(() => {
+        __ddHoldTimer = null;
+        btn.classList.remove('is-holding');
+        btn.classList.add('is-done');
+        if (lbl) lbl.textContent = 'Deleted!';
+        try { if (navigator.vibrate) navigator.vibrate(40); } catch (err) {}
+        __ddActiveHoldBtn = null;
+        try {
+          if (typeof callbackFn === 'function') callbackFn();
+        } catch (err) {
+          console.error('Hold action error:', err);
+        }
+      }, Number(btn.dataset.holdMs) || DD_HOLD_DURATION_MS);
+    }
+
+    function ddRenderHoldDeleteButton(idAttr, labelText, onCompleteJs, extraClass = 'px-4 py-2.5 rounded-xl text-xs font-extrabold') {
+      return `<button type="button" data-hold-btn="1" data-orig-label="${escapeHtml(labelText)}" data-holding-label="Keep holding..." class="dd-hold-btn ${extraClass}" onpointerdown="ddStartHold(event, this, function(){ ${onCompleteJs} })" onpointerup="ddCancelHold(this)" onpointerleave="ddCancelHold(this)" onpointercancel="ddCancelHold(this)" oncontextmenu="return false;"><span class="dd-hold-fill"></span><span class="dd-hold-label"><span>🗑️</span><span class="dd-hold-text">${escapeHtml(labelText)}</span></span></button>`;
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       syncDeviceLayoutClass();
       const pRes = purgeExpiredThreeMonthData(state);
