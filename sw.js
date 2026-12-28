@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darsdesk-v12';
+const CACHE_NAME = 'darsdesk-v13';
 const ASSETS = [
   './',
   './index.html',
