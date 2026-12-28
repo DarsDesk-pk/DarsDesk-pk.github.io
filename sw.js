@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darsdesk-v9';
+const CACHE_NAME = 'darsdesk-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -29,10 +29,30 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  const isNav = event.request.mode === 'navigate' || (event.request.url || '').endsWith('.html');
+  let reqUrl;
+  try {
+    reqUrl = new URL(event.request.url);
+  } catch (e) {
+    return;
+  }
+  if (reqUrl.origin !== self.location.origin) return;
+
+  const isNav = event.request.mode === 'navigate' || reqUrl.pathname.endsWith('.html');
   event.respondWith(
-    fetch(isNav ? new Request(event.request, { cache: 'no-store' }) : event.request).catch(() =>
-      caches.match(event.request).then((cached) => cached || (isNav ? caches.match('./index.html') : undefined))
-    )
+    fetch(isNav ? new Request(event.request, { cache: 'no-store' }) : event.request)
+      .then((res) => {
+        if (res && res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+          if (cached) return cached;
+          if (isNav) return caches.match('./index.html', { ignoreSearch: true });
+          return new Response('', { status: 503, statusText: 'Offline' });
+        })
+      )
   );
 });
