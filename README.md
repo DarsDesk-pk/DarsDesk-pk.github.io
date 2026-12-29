@@ -1,4 +1,4 @@
-# DarsDesk — Education Management Platform
+# DarsDesk v3.11.3 — Education Management Platform
 
 Multi-tenant white-label education management & RTS portal.
 

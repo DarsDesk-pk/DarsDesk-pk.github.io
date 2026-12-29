@@ -1490,15 +1490,17 @@
     let cloudSyncStatus = 'connecting'; // 'live' | 'local' | 'connecting'
 
     function getSharedCloudPayload() {
-      return {
-        teachers: state.teachers,
-        students: state.students,
-        rtsRounds: state.rtsRounds,
-        rtsTests: state.rtsTests,
-        rtsMarks: state.rtsMarks,
+      const raw = {
+        teachers: state.teachers || [],
+        students: state.students || [],
+        rtsRounds: state.rtsRounds || [],
+        rtsTests: state.rtsTests || {},
+        rtsMarks: state.rtsMarks || {},
         deletedRecords: state.deletedRecords || [],
+        wrongQrAttempts: state.wrongQrAttempts || [],
+        popupAnnouncement: state.popupAnnouncement || null,
         galleryPhotos: state.galleryPhotos || [],
-        adminCredentials: state.adminCredentials,
+        adminCredentials: state.adminCredentials || null,
         academyAccounts: state.academyAccounts || [],
         timetable: state.timetable || [],
         autoWhatsAppOnAbsent: state.autoWhatsAppOnAbsent !== false,
@@ -1508,6 +1510,11 @@
         siteSettings: state.siteSettings || null,
         updatedAt: Date.now()
       };
+      try {
+        return JSON.parse(JSON.stringify(raw));
+      } catch (e) {
+        return raw;
+      }
     }
 
     let unsubscribeInstSnapshot = null;
@@ -1529,6 +1536,8 @@
       if (data.rtsMarks) state.rtsMarks = data.rtsMarks;
       if (data.adminCredentials && data.adminCredentials.phone) state.adminCredentials = data.adminCredentials;
       if (Array.isArray(data.deletedRecords)) { state.deletedRecords = data.deletedRecords; purgeExpiredDeletedRecords(); }
+      if (Array.isArray(data.wrongQrAttempts)) state.wrongQrAttempts = data.wrongQrAttempts;
+      if (data.popupAnnouncement !== undefined) state.popupAnnouncement = data.popupAnnouncement;
       if (Array.isArray(data.galleryPhotos)) state.galleryPhotos = data.galleryPhotos;
       if (Array.isArray(data.academyAccounts)) state.academyAccounts = data.academyAccounts;
       if (Array.isArray(data.timetable)) state.timetable = data.timetable;
@@ -1627,8 +1636,8 @@
         if (!__ddHadController || __ddSwRefreshing) return;
         __ddSwRefreshing = true;
         try {
-          if (sessionStorage.getItem('dd_sw_reloaded_v19') === '1') return;
-          sessionStorage.setItem('dd_sw_reloaded_v19', '1');
+          if (sessionStorage.getItem('dd_sw_reloaded_v3113') === '1') return;
+          sessionStorage.setItem('dd_sw_reloaded_v3113', '1');
         } catch (e) {}
         window.location.reload();
       });
@@ -1690,10 +1699,15 @@
       }
     }
 
+    let __ddFbRetryCount = 0;
     function initFirebaseSync() {
       try {
-        if (!window.firebase) {
+        if (!window.firebase || typeof firebase.firestore !== 'function') {
           cloudSyncStatus = 'local';
+          if (__ddFbRetryCount < 5) {
+            __ddFbRetryCount++;
+            setTimeout(() => { initFirebaseSync(); }, 3000);
+          }
           return;
         }
 
@@ -1736,8 +1750,35 @@
 
         attachInstituteFirestoreListener(activeInstituteId);
       } catch (e) {
+        console.error('[DarsDesk Firebase Init Error]', e);
         cloudSyncStatus = 'local';
+        if (__ddFbRetryCount < 5) {
+          __ddFbRetryCount++;
+          setTimeout(() => { initFirebaseSync(); }, 3000);
+        }
       }
+    }
+
+    function ddForceCloudReconnect() {
+      __ddFbRetryCount = 0;
+      if (!navigator.onLine) {
+        showToast('No internet connection. Please connect to internet first.', 'error');
+        return;
+      }
+      if (!fbDb) {
+        initFirebaseSync();
+      } else {
+        attachInstituteFirestoreListener(activeInstituteId);
+      }
+      setTimeout(() => {
+        if (fbDb) {
+          saveState(true, true);
+          showToast('Reconnected to Firebase Cloud & synced latest data!');
+        } else {
+          showToast('Could not connect to Firebase Cloud. Check if internet or ad-blocker is blocking gstatic.com.', 'error');
+        }
+        render();
+      }, 900);
     }
 
     const THREE_MONTHS_MS = 90 * 24 * 60 * 60 * 1000;
@@ -1918,6 +1959,23 @@
       if (now - __ddLastOfflineToastAt < 3500) return;
       __ddLastOfflineToastAt = now;
       if (typeof showToast === 'function') showToast(msg, 'error');
+    }
+
+    function ddRequireCloudOnline(actionLabel = 'save changes') {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (typeof showToast === 'function') {
+          showToast(`No internet! Could NOT ${actionLabel}. Nothing changed on screen.`, 'error');
+        }
+        return false;
+      }
+      if (!fbDb) {
+        if (typeof initFirebaseSync === 'function') initFirebaseSync();
+        if (typeof showToast === 'function') {
+          showToast(`Cloud database not connected! Could NOT ${actionLabel}. Nothing changed on screen.`, 'error');
+        }
+        return false;
+      }
+      return true;
     }
 
     function saveState(syncCloud = true, forceWrite = false) {
@@ -2310,10 +2368,21 @@
       }
     }
 
+    function isRealCreatorSessionActive() {
+      try { return sessionStorage.getItem('dd_creator_owner_session') === '1'; } catch (e) { return false; }
+    }
+
     function loginAs(role, id, extraFlags = {}) {
       if (state.currentUser) pushNavStep();
+      if (role === 'superadmin') {
+        try { sessionStorage.setItem('dd_creator_owner_session', '1'); } catch (e) {}
+      } else if (!extraFlags.viaSuperAdmin && !(state.currentUser && state.currentUser.viaSuperAdmin && isRealCreatorSessionActive())) {
+        try { sessionStorage.removeItem('dd_creator_owner_session'); } catch (e) {}
+      }
       const viaAdmin = role !== 'admin' && role !== 'superadmin' && isAdminAccess();
-      const viaSuperAdmin = extraFlags.viaSuperAdmin !== undefined ? extraFlags.viaSuperAdmin : Boolean(state.currentUser && state.currentUser.viaSuperAdmin && role !== 'superadmin');
+      const viaSuperAdmin = extraFlags.viaSuperAdmin !== undefined
+        ? (Boolean(extraFlags.viaSuperAdmin) && isRealCreatorSessionActive())
+        : Boolean(state.currentUser && state.currentUser.viaSuperAdmin && isRealCreatorSessionActive() && role !== 'superadmin');
       const nowTs = Date.now();
       const loginAt = ((viaAdmin || viaSuperAdmin) && state.currentUser && state.currentUser.loginAt) ? state.currentUser.loginAt : nowTs;
       state.currentUser = { role, id: id || (role === 'superadmin' ? 'OWNER-01' : 'ADMIN-01'), viaAdmin, viaSuperAdmin, loginAt, lastActiveAt: nowTs };
@@ -2339,6 +2408,11 @@
     }
 
     function openInstituteAsSuperAdmin(instId) {
+      if (!state.currentUser || state.currentUser.role !== 'superadmin') {
+        showToast('Creator Admin login required.', 'error');
+        return;
+      }
+      try { sessionStorage.setItem('dd_creator_owner_session', '1'); } catch (e) {}
       const inst = saasRegistry.institutes.find(i => i.id === instId);
       if (!inst) return;
       const loginAt = (state.currentUser && state.currentUser.loginAt) || Date.now();
@@ -2353,6 +2427,13 @@
     }
 
     function returnToSuperAdmin() {
+      if (!isRealCreatorSessionActive()) {
+        if (state.currentUser) state.currentUser.viaSuperAdmin = false;
+        saveState(false);
+        render();
+        showToast('Creator Admin login required to access Master Control.', 'error');
+        return;
+      }
       const loginAt = (state.currentUser && state.currentUser.loginAt) || Date.now();
       switchActiveInstitute(DEFAULT_INST_ID);
       state.currentUser = { role: 'superadmin', id: 'OWNER-01', viaAdmin: false, viaSuperAdmin: false, loginAt, lastActiveAt: Date.now() };
@@ -2825,11 +2906,7 @@
 
     function handleGoogleEmailSubmit(e) {
       e.preventDefault();
-      const email = (document.getElementById('google-email-input').value || '').trim().toLowerCase();
-      if (!email) return;
-      if (!routeUserByGoogleEmail(email)) {
-        showToast('Google account not registered in Academy directory', 'error');
-      }
+      showToast('For security, please use Live Google OAuth or sign in with your username and password.', 'error');
     }
 
     function openGoogleLoginModal() {
@@ -2895,6 +2972,7 @@
       navHistory.length = 0;
       state.currentUser = null;
       try { localStorage.removeItem(SAAS_SESSION_KEY); } catch (e) {}
+      try { sessionStorage.removeItem('dd_creator_owner_session'); } catch (e) {}
       try { if (typeof closeModal === 'function') closeModal(); } catch (e) {}
       try { if (fbAuth && fbAuth.currentUser) fbAuth.signOut().catch(() => {}); } catch (e) {}
       saveState();
@@ -3004,7 +3082,7 @@
       rec.approvedEarly = true;
       rec.punctuality = String(rec.punctuality || '').replace(/Early Out[^•]*/i, 'Approved Early Out (No Deduction)');
       recalculateTeacherPayroll(tch);
-      saveState();
+      saveState(true, true);
       render();
       showToast(`${tch.name}: Early leave deduction waived (0 PKR)!`);
     }
@@ -3061,10 +3139,8 @@
               existing.earlyLeave = true;
               existing.earlyMins = diffEarly;
               existing.approvedEarly = approvedEarly;
-              existing.earlyLeaveDed = approvedEarly ? 0 : Number(teacher.earlyLeaveDeduction ?? 300);
-              existing.punctuality = approvedEarly
-                ? `${existing.punctuality || 'On Time'} • Approved Early Out (No Deduction)`
-                : `${existing.punctuality || 'On Time'} • Early Out (${diffEarly}m)`;
+              existing.earlyLeaveDed = 0;
+              existing.punctuality = `${existing.punctuality || 'On Time'} • Early Out (${diffEarly}m)`;
             } else {
               existing.earlyLeave = false;
               existing.earlyLeaveDed = 0;
@@ -3094,10 +3170,10 @@
             checkOut: outTime,
             earlyLeave: isEarly,
             approvedEarly: isEarly && approvedEarly,
-            earlyLeaveDed: (isEarly && !approvedEarly) ? Number(teacher.earlyLeaveDeduction ?? 300) : 0,
+            earlyLeaveDed: 0,
             method: methodLabel + ' (Out)',
             status: 'Present',
-            punctuality: isEarly ? (approvedEarly ? 'Approved Early Out (No Deduction)' : `Early Out (${diffEarly}m)`) : 'Full Shift',
+            punctuality: isEarly ? `Early Out (${diffEarly}m)` : 'Full Shift',
             createdAt: Date.now()
           });
         } else {
@@ -3116,12 +3192,13 @@
         }
       }
       recalculateTeacherPayroll(teacher);
-      saveState();
+      saveState(true, true);
     }
 
     function recalculateTeacherPayroll(teacher) {
       if (!teacher) return;
-      const latesPerLeave = Math.max(1, Number(teacher.latesPerLeave) || 3);
+      const rawLpl = Number(teacher.latesPerLeave);
+      const latesPerLeave = (teacher.latesPerLeave !== undefined && teacher.latesPerLeave !== null && teacher.latesPerLeave !== '' && !isNaN(rawLpl) && rawLpl >= 0) ? Math.floor(rawLpl) : Math.max(0, Number((typeof getSiteSettings === 'function' ? getSiteSettings().defaultLatesPerLeave : 3) ?? 3));
       const dedPerLeave = Math.max(0, Number(teacher.deductionPerLeave ?? 1500));
       const att = Array.isArray(teacher.attendance) ? teacher.attendance : [];
 
@@ -3157,13 +3234,13 @@
         const mLates = mAtt.filter(a => a.status === 'Late').length;
         const mLeaves = mAtt.filter(a => a.status === 'Leave' || a.status === 'Absent').length;
       const mApprovedLeaves = mAtt.filter(a => a.status === 'Approved Leave').length;
-        const convertedLeaves = Math.floor(mLates / latesPerLeave);
+        const convertedLeaves = latesPerLeave > 0 ? Math.floor(mLates / latesPerLeave) : 0;
         const lateDed = convertedLeaves * dedPerLeave;
         const leaveDed = mLeaves * dedPerLeave;
         const baseSalary = Number(teacher.baseSalary) || row.baseSalary || 0;
         const bonus = Number(row.bonus) || 0;
         const taxWelfare = Number(row.taxWelfare) || 0;
-        const earlyDed = mAtt.reduce((s, a) => s + (Number(a.earlyLeaveDed) || 0), 0);
+        const earlyDed = 0; // Early leave cash deduction removed per v3.11 spec
         const totalDed = lateDed + leaveDed + earlyDed + taxWelfare + prevAdvanceDed;
         const net = Math.max(0, baseSalary + bonus + advanceGiven - totalDed);
         const status = row.status === 'No Data' ? 'Pending' : row.status;
@@ -3183,7 +3260,7 @@
       const activeAtt = att.filter(a => (a.date || '').startsWith(activeYM));
       const activeLates = activeAtt.filter(a => a.status === 'Late').length;
       const activeLeaves = activeAtt.filter(a => a.status === 'Leave' || a.status === 'Absent').length;
-      const activeConverted = Math.floor(activeLates / latesPerLeave);
+      const activeConverted = latesPerLeave > 0 ? Math.floor(activeLates / latesPerLeave) : 0;
 
       const staticDeds = (teacher.deductions || []).filter(d => d.id !== 'D-LATE-AUTO' && d.id !== 'D-LEAVE-AUTO');
       const autoDeds = [];
@@ -5219,7 +5296,7 @@
       if (state.rtsTeacherFilter.classId === classId && state.rtsTeacherFilter.subject === subject && state.rtsTeacherFilter.roundId === roundId && state.rtsTeacherFilter.testId === testId) {
         state.rtsTeacherFilter.testId = (state.rtsTests[key] && state.rtsTests[key][0]) ? state.rtsTests[key][0].id : '';
       }
-      saveState();
+      saveState(true, true);
       render();
       showToast(`Removed ${testId} (${subject}, ${roundId}) from test sheet.`);
     }
@@ -5263,7 +5340,7 @@
       state.rtsTeacherFilter.subject = subject;
       state.rtsTeacherFilter.roundId = roundId;
       state.rtsTeacherFilter.testId = newId;
-      saveState();
+      saveState(true, true);
       closeModal();
       render();
       showToast(`${existing ? 'Updated' : 'Created'} ${newId} for ${classId} — ${subject} (${roundId})`);
@@ -5304,7 +5381,7 @@
         }
       });
 
-      saveState();
+      saveState(true, true);
       render();
       showToast(`Saved marks for ${updatedCount} students — Student 6-month RTS profiles updated!`);
     }
@@ -5656,6 +5733,7 @@
       ]);
       let nextStuNum = Math.max(11, (state.students || []).length + 11);
       while (usedStuIds.has('STU-2026-' + nextStuNum)) nextStuNum++;
+      if (!ddRequireCloudOnline('add student to cloud')) return;
       const id = 'STU-2026-' + nextStuNum;
       const email = name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@student.darsdesk.pk';
       state.students.push({
@@ -5674,7 +5752,7 @@
         },
         billing: []
       });
-      saveState();
+      saveState(true, true);
       closeModal();
       render();
       const pin = customStuPassword || phone.replace(/[-\s]/g, '').slice(-4);
@@ -6308,11 +6386,17 @@
         showToast('Select at least 1 class and 1 subject', 'error');
         return;
       }
-      const id = 'TCH-' + (101 + state.teachers.length + Math.floor(Math.random() * 90));
+      const usedTchIds = new Set([
+        ...(state.teachers || []).map(x => String(x?.id || '')),
+        ...((state.trashBin || []).filter(x => x && (x.entityType === 'teacher' || x.type === 'teacher')).map(x => String(x?.data?.id || x?.id || '')))
+      ]);
+      let nextTchNum = 101 + (state.teachers || []).length;
+      while (usedTchIds.has('TCH-' + nextTchNum)) nextTchNum++;
+      const id = 'TCH-' + nextTchNum;
       const email = name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@darsdesk.pk';
       const newTch = {
         id, telId: getTeacherTelId({ id }), qrToken: `DARSDESK-TEACHER:${id}`, name, phone, username, password: customPassword, email, designation,
-        campus: 'Haider Campus, Kareem Park, Lahore',
+        campus: (typeof getBrandInfo === 'function' ? (getBrandInfo().address || '') : ''),
         subjects, classes, joined: 'Dec 2026',
         scheduledTime, scheduledEndTime, earlyLeaveDeduction, latesPerLeave, deductionPerLeave, baseSalary,
         attendanceStats: { totalDays: 0, present: 0, late: 0, absent: 0, leave: 0 },
@@ -6321,9 +6405,30 @@
         billing: [],
         attendance: []
       };
+      if (!ddRequireCloudOnline('add teacher to cloud')) return;
       recalculateTeacherPayroll(newTch);
       state.teachers.push(newTch);
-      saveState();
+      try { localStorage.setItem(getInstituteStorageKey(activeInstituteId), JSON.stringify(state)); } catch (e) {}
+      try {
+        const _tchRef = fbDb.collection('academies').doc(getInstituteDocId(activeInstituteId));
+        _tchRef.set(getSharedCloudPayload(), { merge: true })
+          .then(() => {
+            cloudSyncStatus = 'live';
+            cloudInstHasServerDoc = true;
+            cloudInstLoadedForId = activeInstituteId;
+          })
+          .catch(() => {
+            state.teachers = state.teachers.filter(x => x.id !== id);
+            try { localStorage.setItem(getInstituteStorageKey(activeInstituteId), JSON.stringify(state)); } catch (e) {}
+            render();
+            showToast(`Cloud save failed! ${name} was NOT saved.`, 'error');
+          });
+      } catch (e) {
+        state.teachers = state.teachers.filter(x => x.id !== id);
+        render();
+        showToast(`Cloud save failed! ${name} was NOT saved.`, 'error');
+        return;
+      }
       render();
       openTeacherQRCardModal(id);
       const pin = customPassword || phone.replace(/[-\s]/g, '').slice(-4);
@@ -6567,7 +6672,7 @@
         }
       }
       recalculateTeacherPayroll(tch);
-      saveState();
+      saveState(true, true);
       closeModal();
       render();
       showToast(`Updated ${tch.name} & Salary Ledger`);
@@ -6622,7 +6727,7 @@
       tch.latesPerLeave = Math.max(1, Number(document.getElementById('pol-tch-lates').value) || 3);
       tch.deductionPerLeave = Math.max(0, Number(document.getElementById('pol-tch-ded').value) || 0);
       recalculateTeacherPayroll(tch);
-      saveState();
+      saveState(true, true);
       closeModal();
       render();
       showToast(`Updated Time & Salary Policy for ${tch.name}`);
@@ -6641,7 +6746,7 @@
             </div>
             <div>
               <h3 class="font-bold text-slate-900">Delete ${role === 'student' ? 'Student' : 'Teacher'} &amp; Complete Data?</h3>
-              <p class="text-xs text-slate-500">This action removes all records and logs it in Deletion Audit.</p>
+              <p class="text-xs text-rose-600 font-semibold">PERMANENT DELETE: Removes ALL data from this device &amp; Firebase Cloud (cannot be undone).</p>
             </div>
           </div>
           <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
@@ -6672,6 +6777,15 @@
     }
 
     function executeDeleteEntity(role, id) {
+      if (!ddRequireCloudOnline(`delete ${role} from cloud`)) {
+        closeModal();
+        return;
+      }
+      const _ddPrevTeachers = JSON.parse(JSON.stringify(state.teachers || []));
+      const _ddPrevStudents = JSON.parse(JSON.stringify(state.students || []));
+      const _ddPrevRtsMarks = JSON.parse(JSON.stringify(state.rtsMarks || {}));
+      const _ddPrevDeleted = JSON.parse(JSON.stringify(state.deletedRecords || []));
+      const _ddPrevWrongQr = JSON.parse(JSON.stringify(state.wrongQrAttempts || []));
       if (!state.deletedRecords) state.deletedRecords = [];
       purgeExpiredDeletedRecords();
       const nowMs = Date.now();
@@ -6722,7 +6836,48 @@
         });
         showToast(`Deleted teacher ${tch.name} & all associated data`);
       }
-      saveState();
+      // Permanent Cloud Delete: purge matching snapshots from deletedRecords/trashBin/wrongQrAttempts to keep cloud clean
+      if (Array.isArray(state.deletedRecords)) {
+        state.deletedRecords = state.deletedRecords.filter(r => r && r.id !== id);
+      }
+      if (Array.isArray(state.trashBin)) {
+        state.trashBin = state.trashBin.filter(r => r && r.id !== id && (!r.data || r.data.id !== id));
+      }
+      if (role === 'teacher' && Array.isArray(state.wrongQrAttempts)) {
+        state.wrongQrAttempts = state.wrongQrAttempts.filter(w => w && w.loggedInTeacherId !== id && w.scannedTeacherId !== id);
+      }
+      try {
+        localStorage.setItem(getInstituteStorageKey(activeInstituteId), JSON.stringify(state));
+      } catch (e) {}
+      try {
+        const _delRef = fbDb.collection('academies').doc(getInstituteDocId(activeInstituteId));
+        _delRef.set(getSharedCloudPayload(), { merge: true })
+          .then(() => {
+            cloudSyncStatus = 'live';
+            cloudInstHasServerDoc = true;
+            cloudInstLoadedForId = activeInstituteId;
+          })
+          .catch((err) => {
+            console.error('[DarsDesk Cloud Delete Rollback]', err);
+            state.teachers = _ddPrevTeachers;
+            state.students = _ddPrevStudents;
+            state.rtsMarks = _ddPrevRtsMarks;
+            state.deletedRecords = _ddPrevDeleted;
+            state.wrongQrAttempts = _ddPrevWrongQr;
+            try { localStorage.setItem(getInstituteStorageKey(activeInstituteId), JSON.stringify(state)); } catch (e) {}
+            render();
+            showToast('Cloud delete failed! Record was restored on screen.', 'error');
+          });
+      } catch (err) {
+        state.teachers = _ddPrevTeachers;
+        state.students = _ddPrevStudents;
+        state.rtsMarks = _ddPrevRtsMarks;
+        state.deletedRecords = _ddPrevDeleted;
+        state.wrongQrAttempts = _ddPrevWrongQr;
+        render();
+        showToast('Cloud delete failed! Record was restored on screen.', 'error');
+        return;
+      }
       closeModal();
       render();
     }
@@ -7105,21 +7260,63 @@
     }
 
     function saveCreatorOwnCredentials(e) {
-      e.preventDefault();
-      const phone = (document.getElementById('creator-cred-phone')?.value || '').trim().replace(/\s+/g, '');
-      const pass = (document.getElementById('creator-cred-pass')?.value || '').trim();
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      if (typeof ddRequireCloudOnline === 'function' && !ddRequireCloudOnline('update Creator Admin credentials')) return;
+      const form = (e && e.target && typeof e.target.querySelector === 'function') ? e.target : null;
+      const curCred = saasRegistry.superAdminCredentials || { phone: '123456789', password: '12345' };
+
+      // Professional verified form (Settings tab: Old -> New -> Confirm New)
+      const oldUserEl = form && form.querySelector('#creator-old-user');
+      const oldPassEl = form && form.querySelector('#creator-old-pass');
+      const newUserEl = form && form.querySelector('#creator-new-user');
+      const confUserEl = form && form.querySelector('#creator-confirm-user');
+      const newPassEl = form && form.querySelector('#creator-new-pass');
+      const confPassEl = form && form.querySelector('#creator-confirm-pass');
+
+      if (oldUserEl && oldPassEl && newUserEl && confUserEl && newPassEl && confPassEl) {
+        const oldUser = (oldUserEl.value || '').trim().replace(/\s+/g, '');
+        const oldPass = (oldPassEl.value || '').trim();
+        const newUser = (newUserEl.value || '').trim().replace(/\s+/g, '');
+        const confUser = (confUserEl.value || '').trim().replace(/\s+/g, '');
+        const newPass = (newPassEl.value || '').trim();
+        const confPass = (confPassEl.value || '').trim();
+
+        if (!oldUser || !oldPass || !newUser || !confUser || !newPass || !confPass) {
+          showToast('Please fill all fields: Old, New, and Confirm Username/Password.', 'error');
+          return;
+        }
+        if (oldUser !== String(curCred.phone || '').trim() || oldPass !== String(curCred.password || '').trim()) {
+          showToast('Current Username or Password is incorrect! Credentials NOT changed.', 'error');
+          return;
+        }
+        if (newUser !== confUser) {
+          showToast('New Username and Confirm Username do not match!', 'error');
+          return;
+        }
+        if (newPass !== confPass) {
+          showToast('New Password and Confirm Password do not match!', 'error');
+          return;
+        }
+        saasRegistry.superAdminCredentials = { ...curCred, phone: newUser, password: newPass };
+        saveSaasRegistry(true, true);
+        render();
+        showToast('Creator Admin credentials verified, updated & synced to cloud!');
+        return;
+      }
+
+      // Legacy quick modal fallback
+      const phoneEl = (form && form.querySelector('#creator-own-phone, #creator-cred-phone')) || document.getElementById('creator-own-phone') || document.getElementById('creator-cred-phone');
+      const passEl = (form && form.querySelector('#creator-own-pass, #creator-cred-pass')) || document.getElementById('creator-own-pass') || document.getElementById('creator-cred-pass');
+      const phone = (phoneEl?.value || '').trim().replace(/\s+/g, '');
+      const pass = (passEl?.value || '').trim();
       if (!phone || !pass) {
         showToast('Both Creator username and password are required.', 'error');
         return;
       }
-      saasRegistry.superAdminCredentials = {
-        ...(saasRegistry.superAdminCredentials || {}),
-        phone,
-        password: pass
-      };
-      saveSaasRegistry();
+      saasRegistry.superAdminCredentials = { ...curCred, phone, password: pass };
+      saveSaasRegistry(true, true);
       render();
-      showToast('Creator Admin login credentials updated!');
+      showToast('Creator Admin login credentials updated & synced to cloud!');
     }
 
     function getInstitutePortalUrl(instId) {
@@ -8049,7 +8246,7 @@
       }
     };
 
-    let superAdminSubView = 'institutes';
+    let superAdminSubView = 'overview';
 
     function setSuperAdminSubView(view) {
       superAdminSubView = view === 'settings' ? 'settings' : 'institutes';
@@ -8576,35 +8773,121 @@
               </div>
               <div>
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 border" style="background: ${cTheme.badgeBg}; color: ${cTheme.accentText}; border-color: ${cTheme.borderHex};">
-                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v3.9 • LIVE CLOUD SYNC
+                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v3.11.3 • LIVE CLOUD SYNC
                 </div>
                 <h2 class="text-xl font-extrabold" style="color: ${cTheme.accentText};">${escapeHtml(cCfg.brandTitle || 'Creator Master Control Center')}</h2>
                 <p class="text-xs text-zinc-300 mt-0.5">${escapeHtml(cCfg.brandSubtitle || 'Manage institute portals, Admin usernames/passwords, instant locks, and countdown block timers.')}</p>
               </div>
             </div>
-            <div class="dd-mobile-stack-btns flex flex-wrap gap-2">
-              <button onclick="setSuperAdminSubView(superAdminSubView === 'settings' ? 'institutes' : 'settings')" class="px-4 py-3 rounded-xl ${superAdminSubView === 'settings' ? 'bg-amber-400 text-zinc-950' : 'bg-white/10 hover:bg-white/20 text-white border border-white/30'} text-xs font-extrabold shadow-sm flex items-center gap-1.5">${superAdminSubView === 'settings' ? '🏢 Back to Institutes' : '⚙️ Creator Settings &amp; Event Studio'}${gNotice.enabled || getEventBannerConfig().enabled ? ' <span class="px-1.5 py-0.5 rounded-full bg-sky-400 text-zinc-950 text-[9px]">LIVE</span>' : ''}</button>
-              <button onclick="openCreatorSubscriptionModal()" class="px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold shadow-sm">💳 Subscriptions &amp; Pricing</button>
-              <button onclick="downloadFullSaasBackupPDF()" class="px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold shadow-sm">📄 Full PDF Report</button>
-              <button onclick="exportFullSaasBackupJson()" class="px-3.5 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-amber-400/40 text-xs font-extrabold shadow-sm">🔧 Tech Backup</button>
-              <button onclick="recoverOrphanedInstitutesFromCloud()" class="px-4 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 text-xs font-extrabold shadow-sm">🔍 Inspect &amp; Recover Cloud Data</button>
-              <button onclick="openAddInstituteModal()" class="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 text-xs font-extrabold shadow-sm flex items-center gap-2 shrink-0">
-              <i data-lucide="plus-circle" class="w-4 h-4"></i> + Add New Institute
+            <button onclick="openAddInstituteModal()" class="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 text-xs font-extrabold shadow-sm flex items-center gap-2 shrink-0">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> Add New Institute
             </button>
           </div>
-          </div>
 
-          <!-- Sub-View Switcher -->
+          <!-- Clean Section Switcher (Matches Institute Admin Style) -->
           <div class="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
-            <button type="button" onclick="setSuperAdminSubView('institutes')" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${superAdminSubView === 'institutes' ? 'bg-zinc-900 text-amber-300 shadow' : 'text-slate-600 hover:bg-slate-100'}">
-              🏢 Managed Institutes (${insts.length})
-            </button>
-            <button type="button" onclick="setSuperAdminSubView('settings')" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${superAdminSubView === 'settings' ? 'bg-zinc-900 text-amber-300 shadow' : 'text-slate-600 hover:bg-slate-100'}">
-              ⚙️ Creator Settings, Events &amp; Platform Controls
-            </button>
+            ${[
+              { id: 'overview', label: '📊 Overview' },
+              { id: 'institutes', label: `🏢 Manage Institutes (${insts.length})` },
+              { id: 'subscriptions', label: '💳 Subscriptions' },
+              { id: 'backups', label: '☁️ Backups &amp; Cloud' },
+              { id: 'settings', label: `⚙️ Settings${(gNotice.enabled || getEventBannerConfig().enabled) ? ' • LIVE' : ''}` }
+            ].map(tab => `
+              <button type="button" onclick="setSuperAdminSubView('${tab.id}')" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${superAdminSubView === tab.id ? 'bg-zinc-900 text-amber-300 shadow' : 'text-slate-600 hover:bg-slate-100'}">
+                ${tab.label}
+              </button>
+            `).join('')}
           </div>
 
-          ${superAdminSubView === 'settings' ? renderCreatorSettingsSection() : `
+          ${superAdminSubView === 'settings' ? renderCreatorSettingsSection() : superAdminSubView === 'subscriptions' ? `
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 class="font-extrabold text-zinc-900 text-base">Subscriptions &amp; Pricing Manager</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">Configure weekly, monthly, and yearly plans, payment rules, and pending institute approvals.</p>
+                </div>
+                <button type="button" onclick="openCreatorSubscriptionModal()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm shrink-0">Open Subscription Manager</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-emerald-700 font-semibold">Active Portals</div><div class="text-2xl font-extrabold text-emerald-800 mt-1">${activeInsts.length}</div></div>
+                <div class="p-4 rounded-xl bg-amber-50 border border-amber-200"><div class="text-amber-700 font-semibold">Scheduled Timers</div><div class="text-2xl font-extrabold text-amber-800 mt-1">${timerInsts.length}</div></div>
+                <div class="p-4 rounded-xl bg-rose-50 border border-rose-200"><div class="text-rose-700 font-semibold">Locked / Blocked</div><div class="text-2xl font-extrabold text-rose-800 mt-1">${lockedInsts.length}</div></div>
+              </div>
+            </div>
+          ` : superAdminSubView === 'backups' ? `
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="bg-white rounded-2xl p-5 border border-emerald-200 shadow-sm flex flex-col justify-between gap-4">
+                <div>
+                  <div class="text-2xl mb-2">📄</div>
+                  <h3 class="font-extrabold text-zinc-900 text-sm">Full PDF Report</h3>
+                  <p class="text-xs text-slate-500 mt-1">Export a complete printable PDF summary of all registered institutes, counts, and status.</p>
+                </div>
+                <button type="button" onclick="downloadFullSaasBackupPDF()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Download PDF Report</button>
+              </div>
+              <div class="bg-white rounded-2xl p-5 border border-amber-200 shadow-sm flex flex-col justify-between gap-4">
+                <div>
+                  <div class="text-2xl mb-2">🔧</div>
+                  <h3 class="font-extrabold text-zinc-900 text-sm">Technical JSON Backup</h3>
+                  <p class="text-xs text-slate-500 mt-1">Download a raw JSON backup snapshot of the master registry for safe archiving.</p>
+                </div>
+                <button type="button" onclick="exportFullSaasBackupJson()" class="w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-black text-amber-300 text-xs font-extrabold">Export JSON Backup</button>
+              </div>
+              <div class="bg-white rounded-2xl p-5 border border-sky-200 shadow-sm flex flex-col justify-between gap-4">
+                <div>
+                  <div class="text-2xl mb-2">🔍</div>
+                  <h3 class="font-extrabold text-zinc-900 text-sm">Inspect &amp; Recover Cloud</h3>
+                  <p class="text-xs text-slate-500 mt-1">Scan Firebase Firestore for any orphaned institute documents and restore them into the registry.</p>
+                </div>
+                <button type="button" onclick="recoverOrphanedInstitutesFromCloud()" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold">Scan &amp; Recover Cloud</button>
+              </div>
+            </div>
+          ` : superAdminSubView === 'overview' ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="bg-white rounded-2xl p-5 border-2 border-slate-200 shadow-sm">
+                <div class="text-xs font-medium text-slate-500">Registered Portals</div>
+                <div class="text-3xl font-extrabold text-zinc-900 mt-1">${insts.length}</div>
+                <div class="text-[11px] text-slate-500 mt-1">Isolated Institute Portals</div>
+              </div>
+              <div class="bg-white rounded-2xl p-5 border-2 border-emerald-200 shadow-sm">
+                <div class="text-xs font-medium text-emerald-700">Active &amp; Unlocked</div>
+                <div class="text-3xl font-extrabold text-emerald-700 mt-1">${activeInsts.length}</div>
+                <div class="text-[11px] text-emerald-600 mt-1">Full Access Enabled</div>
+              </div>
+              <div class="bg-white rounded-2xl p-5 border-2 border-amber-200 shadow-sm">
+                <div class="text-xs font-medium text-amber-700">Countdown Timers</div>
+                <div class="text-3xl font-extrabold text-amber-700 mt-1">${timerInsts.length}</div>
+                <div class="text-[11px] text-amber-600 mt-1">Scheduled Warning Active</div>
+              </div>
+              <div class="bg-white rounded-2xl p-5 border-2 border-rose-200 shadow-sm">
+                <div class="text-xs font-medium text-rose-700">Locked / Blocked</div>
+                <div class="text-3xl font-extrabold text-rose-700 mt-1">${lockedInsts.length}</div>
+                <div class="text-[11px] text-rose-600 mt-1">Blocked by Creator</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <button type="button" onclick="setSuperAdminSubView('institutes')" class="text-left bg-white hover:border-amber-400 rounded-2xl p-5 border-2 border-slate-200 shadow-sm transition space-y-2">
+                <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg font-bold">🏢</div>
+                <h3 class="font-extrabold text-zinc-900 text-sm">Manage Institutes</h3>
+                <p class="text-xs text-slate-500">Add, edit, lock, share Welcome link, or manage all ${insts.length} portals.</p>
+              </button>
+              <button type="button" onclick="setSuperAdminSubView('subscriptions')" class="text-left bg-white hover:border-emerald-400 rounded-2xl p-5 border-2 border-slate-200 shadow-sm transition space-y-2">
+                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg font-bold">💳</div>
+                <h3 class="font-extrabold text-zinc-900 text-sm">Subscriptions &amp; Plans</h3>
+                <p class="text-xs text-slate-500">Manage pricing plans, billing gates, and pending approvals.</p>
+              </button>
+              <button type="button" onclick="setSuperAdminSubView('backups')" class="text-left bg-white hover:border-sky-400 rounded-2xl p-5 border-2 border-slate-200 shadow-sm transition space-y-2">
+                <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-lg font-bold">☁️</div>
+                <h3 class="font-extrabold text-zinc-900 text-sm">Backups &amp; Cloud</h3>
+                <p class="text-xs text-slate-500">PDF reports, JSON backups, and Firebase cloud recovery tools.</p>
+              </button>
+              <button type="button" onclick="setSuperAdminSubView('settings')" class="text-left bg-white hover:border-indigo-400 rounded-2xl p-5 border-2 border-slate-200 shadow-sm transition space-y-2">
+                <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-lg font-bold">⚙️</div>
+                <h3 class="font-extrabold text-zinc-900 text-sm">Creator Settings</h3>
+                <p class="text-xs text-slate-500">Credentials, theme, global notices, and event banner controls.</p>
+              </button>
+            </div>
+          ` : `
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="bg-white rounded-2xl p-5 border-2 border-slate-200 shadow-sm">
               <div class="text-xs font-medium text-slate-500">Registered Portals</div>
@@ -8877,18 +9160,39 @@
           <!-- 4. Creator Login & Advanced Modal Shortcut -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <form onsubmit="saveCreatorOwnCredentials(event)" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-              <h3 class="text-sm font-extrabold text-zinc-900">🔐 Creator Admin Login Credentials</h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <h3 class="text-sm font-extrabold text-zinc-900">🔐 Change Creator Admin Username &amp; Password</h3>
+                <p class="text-[11px] text-slate-500">Verify your current login first, then enter &amp; confirm your new username and password.</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">Creator Username</label>
-                  <input id="creator-own-phone" required value="${escapeHtml(superCred.phone || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold" />
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Current Username</label>
+                  <input id="creator-old-user" type="text" required placeholder="Enter old username" autocomplete="off" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono" />
                 </div>
                 <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">Creator Password</label>
-                  <input id="creator-own-pass" required value="${escapeHtml(superCred.password || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold" />
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Current Password</label>
+                  <input id="creator-old-pass" type="password" required placeholder="Enter old password" autocomplete="off" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono" />
                 </div>
               </div>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-black text-amber-300 text-xs font-extrabold">Update Creator Credentials</button>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">New Username</label>
+                  <input id="creator-new-user" type="text" required placeholder="Enter new username" autocomplete="off" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Confirm New Username</label>
+                  <input id="creator-confirm-user" type="text" required placeholder="Re-enter new username" autocomplete="off" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">New Password</label>
+                  <input id="creator-new-pass" type="password" required placeholder="Enter new password" autocomplete="off" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Confirm New Password</label>
+                  <input id="creator-confirm-pass" type="password" required placeholder="Re-enter new password" autocomplete="off" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono" />
+                </div>
+              </div>
+              <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-black text-amber-300 text-xs font-extrabold shadow-sm">Verify &amp; Update Creator Credentials</button>
             </form>
 
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 flex flex-col justify-between">
@@ -10112,6 +10416,33 @@
                 <p class="text-xs text-slate-500 mt-1">Click <strong>+ Add New Teacher</strong> above to register your first teacher.</p>
               </div>
             ` : `
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="text-xs font-bold text-slate-600">30-Day Teacher Attendance Cards (Admin-Only Print)</div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="ddOpenAdminPopupNoticeModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
+                    <i data-lucide="megaphone" class="w-3.5 h-3.5"></i> Holiday / Pop-Up Notice
+                  </button>
+                  <button type="button" onclick="openAllTeachersQRPrintModal()" class="px-3.5 py-2 rounded-xl bg-[#002F6C] hover:bg-[#004799] text-[#FFD100] text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
+                    <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print All 30-Day QRs (A4 • 4/Page)
+                  </button>
+                </div>
+              </div>
+              ${(Array.isArray(state.wrongQrAttempts) && state.wrongQrAttempts.length > 0) ? `
+                <div class="mb-3 p-3.5 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="text-xs font-extrabold text-rose-800">⚠️ Wrong QR / Till ID Scan Attempts (${state.wrongQrAttempts.length})</div>
+                    <button type="button" onclick="ddClearWrongQrLog()" class="text-[11px] font-bold text-rose-700 underline hover:text-rose-900">Clear Log</button>
+                  </div>
+                  <div class="space-y-1 max-h-36 overflow-y-auto">
+                    ${state.wrongQrAttempts.slice(0, 8).map(w => `
+                      <div class="text-[11px] text-rose-900 bg-white px-2.5 py-1.5 rounded-lg border border-rose-100 flex flex-wrap justify-between gap-1">
+                        <span><strong>${escapeHtml(w.loggedInTeacherName || w.loggedInTeacherId)}</strong> tried scanning <strong>${escapeHtml(w.scannedTeacherName || w.rawInput || 'Unknown')}</strong> (${escapeHtml(w.mode || 'checkin')})</span>
+                        <span class="font-mono text-rose-600">${escapeHtml(w.date || '')} ${escapeHtml(w.time || '')}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
               <div class="overflow-x-auto rounded-xl border border-slate-200">
                 <table class="w-full text-sm text-left">
                   <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
@@ -10137,8 +10468,8 @@
                           </td>
                           <td class="px-4 py-3 text-xs text-slate-600">${tch.subjects.join(', ')}<br/><span class="text-[11px] text-slate-400">${tch.classes.length} Classes</span></td>
                           <td class="px-4 py-3 text-xs text-slate-700">
-                            <div class="font-bold text-[#002F6C]">${formatTime12h(tch.scheduledTime || '08:00')} • ${formatPKR(tch.baseSalary || 0)}</div>
-                            <div class="text-[11px] text-amber-700 font-semibold">${tch.latesPerLeave || 3} Lates = 1 Leave • ${formatPKR(tch.deductionPerLeave ?? 1500)}/leave</div>
+                            <div class="font-bold text-[#002F6C]">${formatTime12h(tch.scheduledTime || '08:00')} → ${formatTime12h(tch.scheduledEndTime || '14:00')} • ${formatPKR(tch.baseSalary || 0)}</div>
+                            <div class="text-[11px] text-amber-700 font-semibold">${Number(tch.latesPerLeave) === 0 ? 'Late Rule: OFF (0)' : `${Number(tch.latesPerLeave ?? 3)} Lates = 1 Absent`} • ${formatPKR(tch.deductionPerLeave ?? 1500)}/abs</div>
                           </td>
                           <td class="px-4 py-3 text-xs">
                             <div class="font-mono font-bold text-[#004799]">Login: ${pin}</div>
@@ -11670,7 +12001,9 @@
       s.defaultCheckInTime = document.getElementById('setting-default-checkin')?.value || '08:00';
       s.defaultCheckOutTime = document.getElementById('setting-default-checkout')?.value || '14:00';
       s.defaultLateDeduction = Math.max(0, Number(document.getElementById('setting-default-late-ded')?.value ?? 200));
-      s.defaultEarlyLeaveDeduction = Math.max(0, Number(document.getElementById('setting-default-early-ded')?.value ?? 300));
+      s.defaultEarlyLeaveDeduction = 0;
+      const lplEl = document.getElementById('setting-default-lates-per-absent');
+      if (lplEl) { const lplVal = Number(lplEl.value); s.defaultLatesPerLeave = (!isNaN(lplVal) && lplVal >= 0) ? Math.floor(lplVal) : 3; }
 
       s.academyAddress = (document.getElementById('setting-academy-address')?.value || '').trim();
       s.academyPhone = (document.getElementById('setting-academy-phone')?.value || '').trim();
@@ -12173,15 +12506,15 @@
                 <input id="setting-default-late-ded" type="number" min="0" value="${Number(s.defaultLateDeduction ?? 200)}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Default Early Leave Ded. (PKR)</label>
-                <input id="setting-default-early-ded" type="number" min="0" value="${Number(s.defaultEarlyLeaveDeduction ?? 300)}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900" />
+                <label class="block text-xs font-bold text-slate-700 mb-1">Lates = 1 Absent (0 = OFF)</label>
+                <input id="setting-default-lates-per-absent" type="number" min="0" value="${Number(s.defaultLatesPerLeave ?? 3)}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900" />
               </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Campus Address (for PDFs &amp; Portal)</label>
-                <input id="setting-academy-address" type="text" value="${escapeHtml(s.academyAddress || '')}" placeholder="Haider Campus, Kareem Park, Lahore" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900" />
+                <input id="setting-academy-address" type="text" value="${escapeHtml(s.academyAddress || '')}" placeholder="e.g. Main Campus, City" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Official Phone / WhatsApp</label>
@@ -12779,8 +13112,8 @@
                 <p class="text-indigo-200 text-xs mt-1">${teacher.phone} • ${teacher.email}</p>
               </div>
             </div>
-            <button onclick="openTeacherQRCardModal('${teacher.id}')" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-sm font-semibold shadow-sm flex items-center gap-2 self-start sm:self-center">
-              <i data-lucide="qr-code" class="w-4 h-4"></i> Scan QR Attendance
+            <button onclick="state.activeTab='attendance'; render();" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-sm font-semibold shadow-sm flex items-center gap-2 self-start sm:self-center">
+              <i data-lucide="scan-line" class="w-4 h-4"></i> Mark My Attendance
             </button>
           </div>
 
@@ -13092,18 +13425,29 @@
                 <div id="teacher-tab-qr-timer" class="text-[10px] font-bold text-emerald-700 mt-0.5">🔄 ${getTeacherQRSecondsLeft()}s</div>
               </div>
               <div>
-                <h2 class="text-lg font-bold text-slate-900">My Personal Attendance QR &amp; Tel ID (<span class="font-mono text-[#004799]">${getTeacherTelId(teacher)}</span>)</h2>
-                <p class="text-xs text-slate-500">Show this QR code (or give Tel ID <strong>${getTeacherTelId(teacher)}</strong> if camera is unavailable) upon arrival (Scheduled: <strong>${formatTime12h(teacher.scheduledTime || '08:00')}</strong>).</p>
-                <div class="mt-2 flex flex-wrap gap-2">
-                  <button onclick="downloadTeacherQRCard('${teacher.id}')" class="px-3 py-1.5 rounded-lg bg-[#004799] hover:bg-[#003575] text-white text-xs font-bold flex items-center gap-1.5">
-                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Download My QR Card
-                  </button>
-                </div>
+                <h2 class="text-lg font-bold text-slate-900">Mark My Attendance — Scan 30-Day QR or Enter Till ID</h2>
+                <p class="text-xs text-slate-500">Select <strong>Check-In</strong> or <strong>Check-Out</strong>, then scan your Admin-issued 30-day QR card or type your <strong>Till ID</strong>. Shift: <strong>${formatTime12h(teacher.scheduledTime || '08:00')} → ${formatTime12h(teacher.scheduledEndTime || '14:00')}</strong>. (QR codes are only issued &amp; printed by Admin.)</p>
               </div>
             </div>
-            <button onclick="openTeacherQRCardModal('${teacher.id}')" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center gap-2 self-start sm:self-center shadow-sm">
-              <i data-lucide="qr-code" class="w-4 h-4"></i> Open My QR Card
-            </button>
+            <div class="w-full mt-4 space-y-3">
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="dd-self-mode-in" onclick="ddSetTeacherSelfScanMode('checkin')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold border-2 transition ${(state._tchSelfScanMode || 'checkin') === 'checkin' ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'}">
+                  🟢 Check-In (Arrival)
+                </button>
+                <button type="button" id="dd-self-mode-out" onclick="ddSetTeacherSelfScanMode('checkout')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold border-2 transition ${(state._tchSelfScanMode || 'checkin') === 'checkout' ? 'bg-amber-500 text-white border-amber-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-amber-300'}">
+                  🟠 Check-Out (Departure)
+                </button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" onclick="ddOpenTeacherSelfScanner()" class="w-full py-3 px-4 rounded-xl bg-[#004799] hover:bg-[#003575] text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-sm">
+                  <i data-lucide="camera" class="w-4 h-4"></i> Scan My 30-Day QR (Camera)
+                </button>
+                <form onsubmit="ddSubmitTeacherTillIdSelfScan(event)" class="flex gap-2">
+                  <input id="dd-self-till-input" type="text" inputmode="numeric" required placeholder="Or enter Till ID (e.g. 1001)" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0">Submit</button>
+                </form>
+              </div>
+            </div>
           </div>
 
           <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
@@ -14900,7 +15244,7 @@
         else contentHtml = renderStudentRTS(entity);
       }
 
-      if (!isSuperAdmin && !(user && user.viaSuperAdmin)) {
+      if (!isSuperAdmin && !(user && user.viaSuperAdmin && isRealCreatorSessionActive())) {
         const curInst = getActiveInstitute();
         const blk = getInstituteBlockStatus(curInst, user.role);
         if (blk.blocked) {
@@ -14993,14 +15337,14 @@
               </div>
 
               <div class="flex items-center gap-2">
-                ${isSuperAdmin ? `<span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${cloudSyncStatus === 'live' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200'}">
-                  <span class="w-2 h-2 rounded-full ${cloudSyncStatus === 'live' ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
-                  ${cloudSyncStatus === 'live' ? 'Firebase Live' : 'Local Mode'}
-                </span>` : ''}
+                <button type="button" onclick="ddForceCloudReconnect()" title="Click to verify & sync with Firebase Cloud" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold cursor-pointer ${cloudSyncStatus === 'live' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'}">
+                  <span class="w-2 h-2 rounded-full ${cloudSyncStatus === 'live' ? 'bg-emerald-500' : 'bg-rose-500 animate-pulse'}"></span>
+                  ${cloudSyncStatus === 'live' ? 'Cloud Live' : 'Offline • Retry'}
+                </button>
                 <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${isSuperAdmin ? 'bg-[#002F6C] text-[#FFD100]' : isAdmin ? 'bg-amber-100 text-amber-800' : isTeacher ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800'}">
                   ${isSuperAdmin ? 'Super Admin (Owner)' : isAdmin ? 'Admin Panel' : isTeacher ? 'Teacher Panel' : 'Student Panel'}
                 </span>
-                ${state.currentUser && state.currentUser.viaSuperAdmin && isAdmin ? `<button onclick="returnToSuperAdmin()" class="px-3 py-1.5 rounded-xl bg-[#002F6C] hover:bg-[#004799] text-[#FFD100] border border-[#FFD100] text-xs font-extrabold flex items-center gap-1 shadow-sm">← Back to Super Admin</button>` : ''}
+                ${state.currentUser && state.currentUser.viaSuperAdmin === true && isRealCreatorSessionActive() && isAdmin ? `<button onclick="returnToSuperAdmin()" class="px-3 py-1.5 rounded-xl bg-[#002F6C] hover:bg-[#004799] text-[#FFD100] border border-[#FFD100] text-xs font-extrabold flex items-center gap-1 shadow-sm">← Back to Super Admin</button>` : ''}
                 ${state.currentUser && state.currentUser.viaAdmin ? `<button onclick="loginAs('admin')" class="px-3 py-1.5 rounded-xl bg-[#FFD100] hover:bg-amber-400 text-[#0A1630] text-xs font-extrabold flex items-center gap-1 shadow-sm">← Back to Admin</button>` : ''}
                 <button type="button" onclick="ddToggleDarkMode()" class="no-3d dd-util-pill" title="Toggle Dark Mode">
                   <span id="dd-dark-btn-label">${ddIsDarkMode() ? '☀️' : '🌙'}</span>
@@ -15781,7 +16125,7 @@ function buildStudentAiReply(student, rawQuery) {
       const newTch = {
         id, telId: getTeacherTelId({ id }), qrToken: `DARSDESK-TEACHER:${id}`,
         name, phone, username, password: '', email, designation: data.designation || 'Subject Specialist',
-        campus: 'Haider Campus, Kareem Park, Lahore',
+        campus: (typeof getBrandInfo === 'function' ? (getBrandInfo().address || '') : ''),
         subjects, classes, joined: 'Dec 2026',
         scheduledTime, latesPerLeave: 3, deductionPerLeave: 0, baseSalary,
         attendanceStats: { totalDays: 0, present: 0, late: 0, absent: 0, leave: 0 },
@@ -15792,7 +16136,7 @@ function buildStudentAiReply(student, rawQuery) {
       };
       recalculateTeacherPayroll(newTch);
       state.teachers.push(newTch);
-      saveState();
+      saveState(true, true);
       const pin = phone.replace(/[-\s]/g, '').slice(-4);
       return `${aiDoneBadge('Teacher Added')}<br>Naya teacher <strong>${escapeHtml(name)}</strong> add ho gaya hai!<br>• Phone / Login: <span class="font-mono font-bold">${escapeHtml(phone)}</span> (PIN: <strong>${pin}</strong>)<br>• Subject: ${escapeHtml(subjects.join(', '))}<br>• Timing: <strong>${scheduledTime}</strong> | Salary: <strong>${formatPKR(baseSalary)}</strong><div class="mt-2"><button onclick="openTeacherQRCardModal('${id}')" class="px-3 py-1 rounded-lg bg-[#004799] text-white text-[11px] font-bold">View QR Card</button></div>`;
     }
@@ -17330,7 +17674,7 @@ function buildStudentAiReply(student, rawQuery) {
       </div>`;
     }
 
-    // === DARK MODE, PASSWORD TOGGLE & PROFESSIONAL WELCOME TEMPLATE (v3.9) ===
+    // === DARK MODE, PASSWORD TOGGLE & PROFESSIONAL WELCOME TEMPLATE (v3.11.3) ===
     const DD_DARK_KEY = 'darsdesk_dark_mode_v1';
 
     function ddTogglePassVis(btn) {
@@ -17446,6 +17790,547 @@ DarsDesk Team`
 
     // Apply immediately on script boot
     ddApplyLangAndThemePrefs();
+  
+    // =========================================================================
+    // DarsDesk v3.11: 30-Day Cloud-Synced QR, A4 4-Per-Page Print & Teacher Self-Scan
+    // =========================================================================
+    const DD_QR_CYCLE_MS = 30 * 24 * 60 * 60 * 1000;
+
+    function ddFormatShortDate(ms) {
+      try {
+        return new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function ensureTeacher30DayQR(teacher, forceRotate = false) {
+      if (!teacher) return null;
+      const now = Date.now();
+      const hasValid = Boolean(
+        !forceRotate &&
+        teacher.qrToken &&
+        String(teacher.qrToken).startsWith('DARSDESK-30D:') &&
+        Number(teacher.qrExpiresAt) > now
+      );
+      if (!hasValid) {
+        const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
+        teacher.telId = getTeacherTelId(teacher);
+        teacher.qrCycleStart = now;
+        teacher.qrExpiresAt = now + DD_QR_CYCLE_MS;
+        teacher.qrToken = `DARSDESK-30D:${teacher.id}:${rand}`;
+        if (typeof saveState === 'function') saveState(true, true);
+      } else {
+        teacher.telId = getTeacherTelId(teacher);
+      }
+      return {
+        token: teacher.qrToken,
+        telId: String(teacher.telId),
+        startMs: Number(teacher.qrCycleStart),
+        expiresMs: Number(teacher.qrExpiresAt),
+        validFrom: ddFormatShortDate(Number(teacher.qrCycleStart)),
+        validUntil: ddFormatShortDate(Number(teacher.qrExpiresAt)),
+        daysLeft: Math.max(0, Math.ceil((Number(teacher.qrExpiresAt) - now) / (24 * 60 * 60 * 1000)))
+      };
+    }
+
+    function ddMakeQRDataUrl(text, size = 180) {
+      try {
+        if (typeof qrcode !== 'function') return '';
+        const qr = qrcode(0, 'M');
+        qr.addData(String(text || ''));
+        qr.make();
+        return qr.createDataURL(6, 2);
+      } catch (e) {
+        return '';
+      }
+    }
+
+    // Override openTeacherQRCardModal — Admin/Creator Admin ONLY (teachers cannot view/generate QR)
+    window.openTeacherQRCardModal = function(teacherId) {
+      const role = state.currentUser && state.currentUser.role;
+      const isAllowed = role === 'admin' || role === 'superadmin' || (state.currentUser && state.currentUser.viaSuperAdmin && isRealCreatorSessionActive());
+      if (!isAllowed) {
+        showToast('QR cards can only be viewed and printed by Admin.', 'error');
+        return;
+      }
+      const tch = (state.teachers || []).find(x => x.id === teacherId);
+      if (!tch) {
+        showToast('Teacher not found.', 'error');
+        return;
+      }
+      const info = ensureTeacher30DayQR(tch, false);
+      const qrImg = ddMakeQRDataUrl(info.token, 220);
+      const brand = (typeof getBrandInfo === 'function' ? getBrandInfo().name : 'DarsDesk') || 'DarsDesk';
+      openModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div>
+              <h3 class="font-extrabold text-slate-900 text-base">30-Day Teacher Attendance QR Card</h3>
+              <p class="text-xs text-slate-500">Valid for 30 days • Opening this never resets the expiry date.</p>
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="max-w-xs mx-auto bg-white border-2 border-[#002F6C] rounded-2xl p-5 text-center space-y-2.5 shadow-sm">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#004799]">${escapeHtml(brand)}</div>
+            <div class="font-black text-slate-900 text-lg leading-tight">${escapeHtml(tch.name)}</div>
+            <div class="text-xs text-slate-500 font-semibold">${escapeHtml(tch.id)} • ${escapeHtml((tch.subjects || []).slice(0, 2).join(', ') || 'Faculty')}</div>
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 inline-block">
+              ${qrImg ? `<img src="${qrImg}" alt="30-Day QR" class="w-44 h-44 mx-auto" />` : `<div class="w-44 h-44 flex items-center justify-center text-xs text-rose-600">QR library unavailable</div>`}
+            </div>
+            <div class="py-1.5 px-3 rounded-xl bg-[#FFD100]/30 border border-[#FFD100] font-mono text-base font-black text-[#0A1630]">
+              Till ID: ${escapeHtml(info.telId)}
+            </div>
+            <div class="text-[11px] font-bold text-emerald-700">Valid: ${escapeHtml(info.validFrom)} → ${escapeHtml(info.validUntil)}</div>
+            <div id="dd-qr-live-countdown" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[11px] font-extrabold text-emerald-800">⏳ Calculating...</div>
+            <div class="text-[10px] text-slate-500">Shift: ${formatTime12h(tch.scheduledTime || '08:00')} → ${formatTime12h(tch.scheduledEndTime || '14:00')}</div>
+          </div>
+          <div class="flex flex-wrap justify-center gap-2 pt-1">
+            <button type="button" onclick="ddPrintSingleTeacherQR('${tch.id}')" class="px-4 py-2 rounded-xl bg-[#002F6C] hover:bg-[#004799] text-[#FFD100] text-xs font-extrabold flex items-center gap-1.5">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print / Save PDF
+            </button>
+            <button type="button" onclick="if(confirm('Rotate a brand-new 30-day QR for ${escapeHtml(tch.name)}? Old printed QR will STOP working immediately.')){ ensureTeacher30DayQR(state.teachers.find(x=>x.id==='${tch.id}'), true); openTeacherQRCardModal('${tch.id}'); showToast('New 30-day QR generated & synced to cloud!'); }" class="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-extrabold">
+              ↻ Rotate New 30-Day QR
+            </button>
+          </div>
+        </div>
+      `);
+      if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
+      if (typeof ddStartQrCountdownTimer === 'function') ddStartQrCountdownTimer(info.expiresMs);
+    };
+
+    function ddBuildPrintableQRCardHtml(tch, includeCreds = false) {
+      const info = ensureTeacher30DayQR(tch, false);
+      const qrImg = ddMakeQRDataUrl(info.token, 200);
+      const brand = (typeof getBrandInfo === 'function' ? getBrandInfo().name : 'DarsDesk') || 'DarsDesk';
+      const username = tch.username || '';
+      const pass = tch.password || String(tch.phone || '').replace(/[-\s]/g, '').slice(-4);
+      return `
+        <div class="dd-qr-a4-card">
+          <div class="dd-qr-a4-brand">${escapeHtml(brand)} • 30-Day QR</div>
+          <div class="dd-qr-a4-name">${escapeHtml(tch.name)}</div>
+          <div class="dd-qr-a4-meta">${escapeHtml(tch.id)} • ${escapeHtml((tch.subjects || []).slice(0, 2).join(', ') || 'Faculty')}</div>
+          <div class="dd-qr-a4-imgbox">${qrImg ? `<img src="${qrImg}" alt="QR" />` : 'QR Error'}</div>
+          <div class="dd-qr-a4-till">Till ID: ${escapeHtml(info.telId)}</div>
+          <div class="dd-qr-a4-valid">Valid: ${escapeHtml(info.validFrom)} → ${escapeHtml(info.validUntil)}</div>
+          <div class="dd-qr-a4-shift">Shift: ${formatTime12h(tch.scheduledTime || '08:00')} → ${formatTime12h(tch.scheduledEndTime || '14:00')}</div>
+          ${includeCreds ? `<div class="dd-qr-a4-creds">User: <strong>${escapeHtml(username || tch.phone)}</strong> | Pass: <strong>${escapeHtml(pass)}</strong></div>` : ''}
+        </div>
+      `;
+    }
+
+    function ddOpenPrintWindow(cardsHtml, titleText) {
+      const w = window.open('', '_blank');
+      if (!w) {
+        showToast('Pop-up blocked! Allow pop-ups to print/save A4 QR PDF.', 'error');
+        return;
+      }
+      w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(titleText)}</title>
+        <style>
+          @page { size: A4 portrait; margin: 10mm; }
+          * { box-sizing: border-box; font-family: Arial, sans-serif; }
+          body { margin: 0; padding: 8px; background: #fff; color: #0f172a; }
+          .dd-qr-a4-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12mm; }
+          .dd-qr-a4-card { border: 2px solid #002F6C; border-radius: 14px; padding: 14px; text-align: center; page-break-inside: avoid; break-inside: avoid; min-height: 125mm; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+          .dd-qr-a4-brand { font-size: 11px; font-weight: 800; color: #004799; text-transform: uppercase; letter-spacing: 0.5px; }
+          .dd-qr-a4-name { font-size: 18px; font-weight: 900; margin-top: 4px; color: #0f172a; }
+          .dd-qr-a4-meta { font-size: 11px; color: #475569; font-weight: 600; margin-bottom: 8px; }
+          .dd-qr-a4-imgbox { border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px; background: #f8fafc; margin-bottom: 8px; }
+          .dd-qr-a4-imgbox img { width: 46mm; height: 46mm; display: block; }
+          .dd-qr-a4-till { font-family: monospace; font-size: 16px; font-weight: 900; background: #fef08a; border: 1.5px solid #eab308; padding: 4px 12px; border-radius: 8px; margin-bottom: 6px; color: #0A1630; }
+          .dd-qr-a4-valid { font-size: 11px; font-weight: 800; color: #047857; }
+          .dd-qr-a4-shift { font-size: 10px; color: #475569; margin-top: 2px; }
+          .dd-qr-a4-creds { font-size: 10px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #94a3b8; color: #1e293b; width: 100%; }
+          .noprint { text-align: center; margin-bottom: 12px; }
+          @media print { .noprint { display: none; } body { padding: 0; } }
+        </style>
+      </head><body>
+        <div class="noprint"><button onclick="window.print()" style="padding:10px 20px;background:#002F6C;color:#FFD100;border:none;border-radius:8px;font-weight:800;cursor:pointer;">Print / Save as A4 PDF</button></div>
+        <div class="dd-qr-a4-grid">${cardsHtml}</div>
+      </body></html>`);
+      w.document.close();
+    }
+
+    function ddPrintSingleTeacherQR(teacherId) {
+      const tch = (state.teachers || []).find(x => x.id === teacherId);
+      if (!tch) return;
+      ddOpenPrintWindow(ddBuildPrintableQRCardHtml(tch, false), `30-Day QR - ${tch.name}`);
+    }
+
+    window.openAllTeachersQRPrintModal = function() {
+      const teachers = state.teachers || [];
+      if (!teachers.length) {
+        showToast('No teachers registered yet.', 'error');
+        return;
+      }
+      openModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div>
+              <h3 class="font-extrabold text-slate-900 text-base">Print All Teachers — 30-Day QR Sheet (A4)</h3>
+              <p class="text-xs text-slate-500">${teachers.length} teacher(s) • ${Math.ceil(teachers.length / 4)} A4 page(s) (4 cards per page, 2×2 grid).</p>
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer">
+            <input id="dd-print-qr-include-creds" type="checkbox" class="mt-0.5 w-4 h-4 accent-amber-600" />
+            <span class="text-xs text-amber-900">
+              <strong>Include Username &amp; Password on cards</strong><br/>
+              Keep unchecked if posting cards on a wall/desk so other teachers cannot see passwords.
+            </span>
+          </label>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Cancel</button>
+            <button type="button" onclick="ddPrintAllTeachersQRSheet()" class="px-5 py-2.5 rounded-xl bg-[#002F6C] hover:bg-[#004799] text-[#FFD100] text-xs font-extrabold flex items-center gap-1.5">
+              <i data-lucide="printer" class="w-4 h-4"></i> Open A4 Print / PDF View
+            </button>
+          </div>
+        </div>
+      `);
+      if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
+    };
+
+    function ddPrintAllTeachersQRSheet() {
+      const includeCreds = Boolean(document.getElementById('dd-print-qr-include-creds')?.checked);
+      const html = (state.teachers || []).map(t => ddBuildPrintableQRCardHtml(t, includeCreds)).join('');
+      closeModal();
+      ddOpenPrintWindow(html, 'All Teachers 30-Day QR Codes (A4)');
+    }
+
+    // Teacher Self-Scan Mode (Check-In / Check-Out)
+    window.ddSetTeacherSelfScanMode = function(mode) {
+      state._tchSelfScanMode = mode === 'checkout' ? 'checkout' : 'checkin';
+      const inBtn = document.getElementById('dd-self-mode-in');
+      const outBtn = document.getElementById('dd-self-mode-out');
+      if (inBtn) {
+        inBtn.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold border-2 transition ' +
+          (state._tchSelfScanMode === 'checkin' ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300');
+      }
+      if (outBtn) {
+        outBtn.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold border-2 transition ' +
+          (state._tchSelfScanMode === 'checkout' ? 'bg-amber-500 text-white border-amber-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-amber-300');
+      }
+    };
+
+    function ddLogWrongQrAttempt(loggedInTch, scannedTch, rawVal, mode) {
+      if (!Array.isArray(state.wrongQrAttempts)) state.wrongQrAttempts = [];
+      const now = new Date();
+      state.wrongQrAttempts.unshift({
+        id: 'WQR-' + Date.now(),
+        date: getLocalTodayISO(),
+        time: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+        loggedInTeacherId: loggedInTch ? loggedInTch.id : '',
+        loggedInTeacherName: loggedInTch ? loggedInTch.name : '',
+        scannedTeacherId: scannedTch ? scannedTch.id : '',
+        scannedTeacherName: scannedTch ? scannedTch.name : 'Unknown QR/Till ID',
+        rawInput: String(rawVal || '').slice(0, 80),
+        mode: mode === 'checkout' ? 'Check-Out' : 'Check-In'
+      });
+      if (state.wrongQrAttempts.length > 50) state.wrongQrAttempts = state.wrongQrAttempts.slice(0, 50);
+      saveState(true, true);
+    }
+
+    window.ddClearWrongQrLog = function() {
+      state.wrongQrAttempts = [];
+      saveState(true, true);
+      render();
+      showToast('Wrong QR attempt log cleared.');
+    };
+
+    window.ddProcessTeacherSelfScan = function(rawVal, modeOverride) {
+      if (!state.currentUser || state.currentUser.role !== 'teacher') {
+        showToast('Teacher login required for self-scan.', 'error');
+        return false;
+      }
+      const loggedTch = (state.teachers || []).find(t => t.id === state.currentUser.id);
+      if (!loggedTch) return false;
+      const mode = (modeOverride || state._tchSelfScanMode || 'checkin') === 'checkout' ? 'checkout' : 'checkin';
+      const val = String(rawVal || '').trim();
+      if (!val) {
+        showToast('Empty QR or Till ID.', 'error');
+        return false;
+      }
+
+      // Match against all teachers (by 30D token, legacy token, id, or telId)
+      const matchedTch = (state.teachers || []).find(t =>
+        (t.qrToken && t.qrToken === val) ||
+        (`DARSDESK-TEACHER:${t.id}` === val) ||
+        (String(getTeacherTelId(t)) === val) ||
+        (t.id === val) ||
+        (val.startsWith('DARSDESK-30D:') && val.split(':')[1] === t.id)
+      );
+
+      // Hard block if NOT matched or belongs to ANOTHER teacher!
+      if (!matchedTch || matchedTch.id !== loggedTch.id) {
+        ddLogWrongQrAttempt(loggedTch, matchedTch || null, val, mode);
+        showToast(
+          matchedTch
+            ? `Blocked! This QR / Till ID belongs to ${matchedTch.name}, NOT ${loggedTch.name}. Attendance NOT saved.`
+            : 'Invalid QR code or Till ID! Attendance NOT saved.',
+          'error'
+        );
+        return false;
+      }
+
+      // Check 30-day QR expiry when scanning a QR token
+      if (val.startsWith('DARSDESK-30D:')) {
+        if (!loggedTch.qrToken || loggedTch.qrToken !== val || (loggedTch.qrExpiresAt && Date.now() >= Number(loggedTch.qrExpiresAt))) {
+          showToast('This 30-day QR code has expired or was replaced. Please get a fresh QR card from Admin.', 'error');
+          return false;
+        }
+      }
+
+      const todayStr = getLocalTodayISO();
+      const now = new Date();
+      const hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      const existing = (loggedTch.attendance || []).find(a => a.date === todayStr);
+
+      // Teacher-only double-scan guard (Admin/Creator Admin are NEVER blocked)
+      if (mode === 'checkin' && existing && existing.checkIn && existing.checkIn !== '—') {
+        showToast(`Today's Check-In (${existing.checkIn}) is already saved! Select Check-Out when leaving or ask Admin to edit.`, 'error');
+        return false;
+      }
+      if (mode === 'checkout' && existing && existing.checkOut && existing.checkOut !== '—') {
+        showToast(`Today's Check-Out (${existing.checkOut}) is already saved! Ask Admin if you need to edit it.`, 'error');
+        return false;
+      }
+
+      applyTeacherAttendanceRecord(loggedTch.id, todayStr, hhmm, 'AUTO_QR', val.startsWith('DARSDESK-') ? 'Teacher 30D QR' : 'Teacher Till ID', { scanMode: mode });
+      const savedRec = (loggedTch.attendance || []).find(a => a.date === todayStr);
+      if (typeof ddStopTeacherSelfCamera === 'function') ddStopTeacherSelfCamera();
+      render();
+      showToast(
+        mode === 'checkout'
+          ? `Check-Out saved at ${formatTime12h(hhmm)}${savedRec && savedRec.earlyLeave ? ' (Early Out logged)' : ''}!`
+          : `Check-In saved at ${formatTime12h(hhmm)} (${savedRec ? savedRec.status : 'Present'})!`
+      );
+      return true;
+    };
+
+    window.ddSubmitTeacherTillIdSelfScan = function(e) {
+      e.preventDefault();
+      const inp = document.getElementById('dd-self-till-input');
+      const val = (inp && inp.value || '').trim();
+      if (!val) return;
+      if (ddProcessTeacherSelfScan(val, state._tchSelfScanMode || 'checkin')) {
+        if (inp) inp.value = '';
+      }
+    };
+
+    let __ddSelfCamStream = null;
+    let __ddSelfCamRaf = null;
+    window.ddStopTeacherSelfCamera = function() {
+      if (__ddSelfCamRaf) { cancelAnimationFrame(__ddSelfCamRaf); __ddSelfCamRaf = null; }
+      if (__ddSelfCamStream) {
+        try { __ddSelfCamStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        __ddSelfCamStream = null;
+      }
+    };
+
+    window.ddOpenTeacherSelfScanner = function() {
+      const modeLabel = (state._tchSelfScanMode || 'checkin') === 'checkout' ? '🟠 Check-Out (Departure)' : '🟢 Check-In (Arrival)';
+      openModal(`
+        <div class="p-5 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+            <div>
+              <h3 class="font-extrabold text-slate-900 text-sm">Scan My 30-Day QR</h3>
+              <p class="text-[11px] font-bold text-[#004799]">Mode: ${modeLabel}</p>
+            </div>
+            <button onclick="ddStopTeacherSelfCamera(); closeModal();" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="relative bg-black rounded-2xl overflow-hidden aspect-square max-w-xs mx-auto">
+            <video id="dd-self-qr-video" playsinline muted class="w-full h-full object-cover"></video>
+            <canvas id="dd-self-qr-canvas" class="hidden"></canvas>
+          </div>
+          <p id="dd-self-qr-status" class="text-center text-xs text-slate-600">Opening camera... Point at your 30-day QR card.</p>
+          <button type="button" onclick="ddStopTeacherSelfCamera(); closeModal();" class="w-full py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Cancel</button>
+        </div>
+      `);
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        const st = document.getElementById('dd-self-qr-status');
+        if (st) st.textContent = 'Camera not available on this device. Please use your Till ID instead.';
+        return;
+      }
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+        .then(stream => {
+          __ddSelfCamStream = stream;
+          const video = document.getElementById('dd-self-qr-video');
+          const canvas = document.getElementById('dd-self-qr-canvas');
+          if (!video || !canvas) return;
+          video.srcObject = stream;
+          video.play();
+          const ctx = canvas.getContext('2d');
+          const tick = () => {
+            if (!__ddSelfCamStream) return;
+            if (video.readyState === video.HAVE_ENOUGH_DATA && typeof jsQR === 'function') {
+              canvas.width = video.videoWidth;
+              canvas.height = video.videoHeight;
+              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              const code = jsQR(img.data, img.width, img.height);
+              if (code && code.data) {
+                ddStopTeacherSelfCamera();
+                closeModal();
+                ddProcessTeacherSelfScan(code.data, state._tchSelfScanMode || 'checkin');
+                return;
+              }
+            }
+            __ddSelfCamRaf = requestAnimationFrame(tick);
+          };
+          __ddSelfCamRaf = requestAnimationFrame(tick);
+        })
+        .catch(() => {
+          const st = document.getElementById('dd-self-qr-status');
+          if (st) st.textContent = 'Camera permission denied. Close and use your Till ID instead.';
+        });
+    };
+
+  
+    // =========================================================================
+    // DarsDesk v3.11.1: Live 30-Day QR Countdown & Holiday/Notice Pop-Up System
+    // =========================================================================
+    let __ddQrCountdownInterval = null;
+
+    window.ddStopQrCountdownTimer = function() {
+      if (__ddQrCountdownInterval) {
+        clearInterval(__ddQrCountdownInterval);
+        __ddQrCountdownInterval = null;
+      }
+    };
+
+    window.ddStartQrCountdownTimer = function(expiresMs) {
+      ddStopQrCountdownTimer();
+      const update = () => {
+        const el = document.getElementById('dd-qr-live-countdown');
+        if (!el) { ddStopQrCountdownTimer(); return; }
+        const diff = Math.max(0, Number(expiresMs) - Date.now());
+        if (diff <= 0) {
+          el.textContent = 'Expired — Rotate New 30-Day QR';
+          el.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 font-mono text-[11px] font-extrabold text-rose-700';
+          ddStopQrCountdownTimer();
+          return;
+        }
+        const d = Math.floor(diff / 86400000);
+        const h = Math.floor((diff % 86400000) / 3600000);
+        const m = Math.floor((diff % 3600000) / 60000);
+        const s = Math.floor((diff % 60000) / 1000);
+        el.textContent = `⏳ ${d}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s left`;
+      };
+      update();
+      __ddQrCountdownInterval = setInterval(update, 1000);
+    };
+
+    window.ddOpenAdminPopupNoticeModal = function() {
+      const cur = (state.popupAnnouncement && typeof state.popupAnnouncement === 'object') ? state.popupAnnouncement : {};
+      openModal(`
+        <form onsubmit="ddSaveAdminPopupNotice(event)" class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div>
+              <h3 class="font-extrabold text-slate-900 text-base">Holiday / Pop-Up Announcement</h3>
+              <p class="text-xs text-slate-500">Shows automatically as a pop-up when Teachers / Students open the app.</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Announcement Title</label>
+            <input id="dd-pop-title" type="text" required value="${escapeHtml(cur.title || '')}" placeholder="e.g. Quaid-e-Azam Day Holiday / Summer Vacation" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Message (Details / Dates)</label>
+            <textarea id="dd-pop-msg" rows="3" required placeholder="Institute will remain closed on 25 Dec. Classes resume on 26 Dec at regular timings." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900">${escapeHtml(cur.message || '')}</textarea>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Show To</label>
+              <select id="dd-pop-audience" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                <option value="all" ${(cur.audience || 'all') === 'all' ? 'selected' : ''}>All (Teachers + Students/Parents)</option>
+                <option value="teacher" ${cur.audience === 'teacher' ? 'selected' : ''}>Teachers Only</option>
+                <option value="student" ${cur.audience === 'student' ? 'selected' : ''}>Students / Parents Only</option>
+              </select>
+            </div>
+            <label class="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 cursor-pointer self-end">
+              <input id="dd-pop-active" type="checkbox" ${cur.active !== false ? 'checked' : ''} class="w-4 h-4 accent-emerald-600" />
+              <span class="text-xs font-extrabold text-emerald-900">Active (Show Pop-Up)</span>
+            </label>
+          </div>
+          <div class="flex flex-wrap justify-between items-center gap-2 pt-2">
+            ${cur.id ? `<button type="button" onclick="ddClearAdminPopupNotice()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">Remove Notice</button>` : `<span></span>`}
+            <div class="flex gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Cancel</button>
+              <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-sm">Save &amp; Publish to Cloud</button>
+            </div>
+          </div>
+        </form>
+      `);
+      if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
+    };
+
+    window.ddSaveAdminPopupNotice = function(e) {
+      e.preventDefault();
+      const title = (document.getElementById('dd-pop-title')?.value || '').trim();
+      const message = (document.getElementById('dd-pop-msg')?.value || '').trim();
+      const audience = document.getElementById('dd-pop-audience')?.value || 'all';
+      const active = Boolean(document.getElementById('dd-pop-active')?.checked);
+      if (!title || !message) return;
+      state.popupAnnouncement = {
+        id: 'POP-' + Date.now(),
+        title,
+        message,
+        audience,
+        active,
+        updatedAt: Date.now()
+      };
+      saveState(true, true);
+      closeModal();
+      render();
+      showToast(active ? 'Holiday / Pop-Up Notice published to cloud!' : 'Notice saved (currently hidden).');
+    };
+
+    window.ddClearAdminPopupNotice = function() {
+      state.popupAnnouncement = null;
+      saveState(true, true);
+      closeModal();
+      render();
+      showToast('Holiday / Pop-Up Notice removed.');
+    };
+
+    window.ddMaybeShowPopupAnnouncement = function() {
+      const pop = state.popupAnnouncement;
+      if (!pop || !pop.active || !pop.id || !pop.title) return false;
+      const role = state.currentUser && state.currentUser.role;
+      if (role !== 'teacher' && role !== 'student') return false;
+      if (pop.audience && pop.audience !== 'all' && pop.audience !== role) return false;
+      const dismissKey = 'dd_pop_seen_' + pop.id;
+      try { if (sessionStorage.getItem(dismissKey) === '1') return false; } catch (e) {}
+      const mb = document.getElementById('modal-backdrop');
+      if (mb && !mb.classList.contains('hidden')) return false;
+      const brand = (typeof getBrandInfo === 'function' ? getBrandInfo().name : 'DarsDesk') || 'DarsDesk';
+      openModal(`
+        <div class="p-6 text-center space-y-4">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-3xl shadow-sm">📢</div>
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#004799]">${escapeHtml(brand)} Notice</div>
+          <h3 class="text-xl font-black text-slate-900">${escapeHtml(pop.title)}</h3>
+          <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-sm text-slate-800 whitespace-pre-line leading-relaxed">${escapeHtml(pop.message)}</div>
+          <button type="button" onclick="try{sessionStorage.setItem('${dismissKey}','1');}catch(e){} closeModal();" class="w-full py-3 rounded-xl bg-[#002F6C] hover:bg-[#004799] text-[#FFD100] text-sm font-extrabold shadow-sm">
+            Got It / Close
+          </button>
+        </div>
+      `);
+      return true;
+    };
+
+    // Hook popup check after loginAs()
+    const __ddOrigLoginAs = window.loginAs;
+    if (typeof __ddOrigLoginAs === 'function') {
+      window.loginAs = function(role, id, extraFlags) {
+        const res = __ddOrigLoginAs.apply(this, arguments);
+        if (role === 'teacher' || role === 'student') {
+          setTimeout(() => { try { ddMaybeShowPopupAnnouncement(); } catch (e) {} }, 250);
+        }
+        return res;
+      };
+    }
+
   </script>
   <div id="print-root" class="hidden"></div>
 </body>
