@@ -1582,9 +1582,14 @@
     window.__deferredInstallPrompt = null;
     if ('serviceWorker' in navigator) {
       let __ddSwRefreshing = false;
+      const __ddHadController = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (__ddSwRefreshing) return;
+        if (!__ddHadController || __ddSwRefreshing) return;
         __ddSwRefreshing = true;
+        try {
+          if (sessionStorage.getItem('dd_sw_reloaded_v19') === '1') return;
+          sessionStorage.setItem('dd_sw_reloaded_v19', '1');
+        } catch (e) {}
         window.location.reload();
       });
       window.addEventListener('load', () => {
@@ -3257,12 +3262,10 @@
         ...saved,
         instituteNoticeEnabled: saved.instituteNoticeEnabled !== undefined ? Boolean(saved.instituteNoticeEnabled) : false
       };
-      if (!isPrimary) {
-        if (!saved.academyName || saved.academyName === "The Achiever's Academy") merged.academyName = defaults.academyName;
-        if (!saved.academyTagline || saved.academyTagline === 'Everyone Is An Achiever') merged.academyTagline = defaults.academyTagline;
-        if (!saved.academyAddress || saved.academyAddress === 'Haider Campus, Kareem Park, Lahore') merged.academyAddress = defaults.academyAddress;
-        if (!saved.academyPhone) merged.academyPhone = defaults.academyPhone;
-      }
+      if (!saved.academyName || saved.academyName === "The Achiever's Academy") merged.academyName = defaults.academyName;
+      if (!saved.academyTagline || saved.academyTagline === 'Everyone Is An Achiever') merged.academyTagline = defaults.academyTagline;
+      if (!saved.academyAddress || saved.academyAddress === 'Haider Campus, Kareem Park, Lahore') merged.academyAddress = defaults.academyAddress;
+      if (!saved.academyPhone) merged.academyPhone = defaults.academyPhone;
       return merged;
     }
 
@@ -16973,10 +16976,10 @@ function buildStudentAiReply(student, rawQuery) {
     }
 
         function render() {
-      destroyCharts();
-      applySiteSettingsToDOM();
       const app = document.getElementById('app');
       try {
+      destroyCharts();
+      applySiteSettingsToDOM();
       if (!state.currentUser) {
         if (!lockedInstituteId && showPublicLanding) {
           app.innerHTML = renderDarsDeskLandingPage();
