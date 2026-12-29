@@ -1033,7 +1033,7 @@
     function normalizeSaasRegistry(reg) {
       const def = getDefaultSaasRegistry();
       if (!reg || typeof reg !== 'object') return def;
-      if (!reg.superAdminCredentials || reg.superAdminCredentials.phone === '03707259003' || reg.superAdminCredentials.phone === '12345678') {
+      if (!reg.superAdminCredentials || !reg.superAdminCredentials.phone || !reg.superAdminCredentials.password) {
         reg.superAdminCredentials = { ...def.superAdminCredentials };
       }
       if (!Array.isArray(reg.institutes)) {
@@ -1742,6 +1742,7 @@
               saasRegistry = normalizeSaasRegistry(saasRegistry);
               if (typeof sanitizeTenantSiteSettings === 'function') sanitizeTenantSiteSettings(activeInstituteId, state);
               try { localStorage.setItem(SAAS_REGISTRY_KEY, JSON.stringify(saasRegistry)); } catch (e) {}
+              if (typeof applySiteSettingsToDOM === 'function') applySiteSettingsToDOM();
               const _mb = document.getElementById('modal-backdrop');
               const _ae = document.activeElement;
               const _editing = (_mb && !_mb.classList.contains('hidden')) || (_ae && /INPUT|TEXTAREA|SELECT/.test(_ae.tagName || ''));
@@ -2564,7 +2565,7 @@
     function isUsernameTakenGlobally(rawUsername, excludeEntity = null) {
       const target = normalizeUsername(rawUsername);
       if (!target) return { taken: false };
-      const superCred = (saasRegistry && saasRegistry.superAdminCredentials) || { phone: '03707259003', password: '11220011' };
+      const superCred = (saasRegistry && saasRegistry.superAdminCredentials) || { phone: '123456789', password: '12345' };
       const normPhone = s => String(s || '').replace(/[-\s]/g, '').toLowerCase();
       if (target === 'creator' || target === 'superadmin' || target === normPhone(superCred.phone)) {
         return { taken: true, role: 'Creator Admin', instName: 'DarsDesk Network', ownerName: 'Creator Admin' };
@@ -2634,7 +2635,7 @@
       const norm = str => String(str || '').replace(/[-\s]/g, '');
       const normPhone = norm(input);
       const normUser = normalizeUsername(input);
-      const superCred = (saasRegistry && saasRegistry.superAdminCredentials) || { phone: '03707259003', password: '11220011' };
+      const superCred = (saasRegistry && saasRegistry.superAdminCredentials) || { phone: '123456789', password: '12345' };
 
       // Dedicated institute link (?inst=...)
       if (lockedInstituteId) {
@@ -6896,7 +6897,7 @@
     function syncInstituteCredentialsToStorage(instId, adminPhone, adminPassword) {
       if (instId === activeInstituteId) {
         state.adminCredentials = { phone: adminPhone, password: adminPassword };
-        saveState();
+        saveState(true, true);
       } else {
         const instState = loadState(instId);
         instState.adminCredentials = { phone: adminPhone, password: adminPassword };
@@ -7308,10 +7309,32 @@
           showToast('New Password and Confirm Password do not match!', 'error');
           return;
         }
-        saasRegistry.superAdminCredentials = { ...curCred, phone: newUser, password: newPass };
-        saveSaasRegistry(true, true);
-        render();
-        showToast('Creator Admin credentials verified, updated & synced to cloud!');
+        const prevCred = JSON.parse(JSON.stringify(curCred));
+        const nextCred = { ...curCred, phone: newUser, password: newPass };
+        saasRegistry.superAdminCredentials = nextCred;
+        try { localStorage.setItem(SAAS_REGISTRY_KEY, JSON.stringify(saasRegistry)); } catch (err) {}
+        try {
+          fbDb.collection('academies').doc('saas_master_registry_v1').set({
+            superAdminCredentials: nextCred,
+            updatedAt: Date.now()
+          }, { merge: true }).then(() => {
+            cloudRegistryLoaded = true;
+            cloudSyncStatus = 'live';
+            render();
+            showToast('Creator Admin credentials verified, saved & confirmed on cloud!');
+          }).catch((err) => {
+            console.error('[DarsDesk Creator Cred Error]', err);
+            saasRegistry.superAdminCredentials = prevCred;
+            try { localStorage.setItem(SAAS_REGISTRY_KEY, JSON.stringify(saasRegistry)); } catch (e2) {}
+            render();
+            showToast('Cloud save FAILED! Old Creator Admin credentials were kept.', 'error');
+          });
+        } catch (err) {
+          saasRegistry.superAdminCredentials = prevCred;
+          render();
+          showToast('Cloud save FAILED! Old Creator Admin credentials were kept.', 'error');
+          return;
+        }
         return;
       }
 
@@ -8392,7 +8415,8 @@
       eb.style = document.getElementById('ev-style')?.value || 'festive_gold';
       eb.audience = document.getElementById('ev-audience')?.value || 'all_including_login';
       eb.updatedAt = Date.now();
-      saveSaasRegistry();
+      saveSaasRegistry(true);
+      if (typeof applySiteSettingsToDOM === 'function') applySiteSettingsToDOM();
       render();
       showToast(eb.enabled ? 'Celebration Event Banner published across portal!' : 'Event Banner saved (currently hidden).');
     }
@@ -8400,9 +8424,11 @@
     function clearCreatorEventBanner() {
       const eb = getEventBannerConfig();
       eb.enabled = false;
-      saveSaasRegistry();
+      eb.updatedAt = Date.now();
+      saveSaasRegistry(true);
+      if (typeof applySiteSettingsToDOM === 'function') applySiteSettingsToDOM();
       render();
-      showToast('Event Celebration Banner turned OFF.');
+      showToast('Event Celebration Banner hidden & turned OFF across all portals!');
     }
 
     function saveCreatorPlatformControls(e) {
@@ -8417,10 +8443,10 @@
       if (tStyle && BANNER_STYLE_PRESETS[tStyle]) cfg.globalTestingBannerStyle = tStyle;
       cfg.globalShowAchiAi = Boolean(document.getElementById('ctrl-achi-ai')?.checked);
       cfg.requireCredsOnDelete = Boolean(document.getElementById('ctrl-req-delete-creds')?.checked);
-      saveSaasRegistry();
+      saveSaasRegistry(true);
       applySiteSettingsToDOM();
       render();
-      showToast('Platform UI & Feature Controls updated globally!');
+      showToast(cfg.globalShowTestingBanner ? 'Platform UI & Feature Controls saved & synced!' : 'Platform Controls saved — Testing Banner HIDDEN across all portals!');
     }
 
     function saveCreatorDefaultInstituteSettings(e) {
@@ -8666,21 +8692,14 @@
             </div>
           </form>
 
-          <!-- 5. Creator Admin Login Credentials -->
-          <form onsubmit="saveCreatorOwnCredentials(event)" class="p-4 rounded-2xl bg-white border-2 border-zinc-200 space-y-3">
-            <h4 class="text-xs font-extrabold uppercase tracking-wider text-zinc-900">🔑 Creator Admin Login Credentials (Owner Only)</h4>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Creator Username</label>
-                <input id="creator-cred-phone" type="text" required value="${escapeHtml(superCred.phone)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Creator Password</label>
-                <input id="creator-cred-pass" type="text" required value="${escapeHtml(superCred.password)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold" />
-              </div>
-              <button type="submit" class="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-amber-300 text-xs font-extrabold">Update Creator Login</button>
+          <!-- 5. Creator Admin Login Credentials (Unified Verified Form) -->
+          <div class="p-4 rounded-2xl bg-zinc-50 border-2 border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h4 class="text-xs font-extrabold uppercase tracking-wider text-zinc-900">🔑 Creator Admin Login Credentials (Owner Only)</h4>
+              <p class="text-[11px] text-slate-600 mt-1">For security, the old quick-edit form has been removed. Use the verified <b>Current → New → Confirm</b> form in <b>Settings &amp; Banners</b> so changes sync and confirm on cloud.</p>
             </div>
-          </form>
+            <button type="button" onclick="closeModal(); setTab('super-settings');" class="shrink-0 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-amber-300 text-xs font-extrabold">Open Settings &amp; Banners</button>
+          </div>
         </div>
       `);
     }
@@ -9056,7 +9075,7 @@
               </div>
               <div class="flex flex-wrap gap-2 pt-1">
                 <button type="submit" class="px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-black text-amber-300 text-xs font-extrabold shadow-sm">Save &amp; Publish Event Banner</button>
-                ${ddRenderHoldDeleteButton('', 'Hold to Turn Off', `clearCreatorEventBanner()`, 'px-4 py-2.5 rounded-xl text-xs font-bold')}
+                <button type="button" onclick="clearCreatorEventBanner()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm">🚫 Hide &amp; Turn Off Banner</button>
               </div>
             </form>
           </div>
@@ -9110,7 +9129,10 @@
                 </select>
               </div>
             </div>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">Save Platform Controls</button>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">Save Platform Controls</button>
+              <button type="button" onclick="ddHideTestingBannerNow()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm">🚫 Hide &amp; Remove Testing Banner</button>
+            </div>
           </form>
 
           <!-- 3. Default New-Institute Settings -->
@@ -18348,9 +18370,21 @@ DarsDesk Team`
       } else {
         saasRegistry.globalNotice.enabled = false;
       }
-      if (typeof saveSaasRegistry === 'function') saveSaasRegistry(true, true);
+      if (typeof saveSaasRegistry === 'function') saveSaasRegistry(true);
+      if (typeof applySiteSettingsToDOM === 'function') applySiteSettingsToDOM();
       render();
       showToast('Global Notice Banner hidden across ALL portals & synced to cloud!');
+    };
+
+    window.ddHideTestingBannerNow = function() {
+      const cfg = (typeof getCreatorSettings === 'function') ? getCreatorSettings() : (saasRegistry.platformSettings = saasRegistry.platformSettings || {});
+      cfg.globalShowTestingBanner = false;
+      const chk = document.getElementById('ctrl-testing-banner');
+      if (chk) chk.checked = false;
+      if (typeof saveSaasRegistry === 'function') saveSaasRegistry(true);
+      if (typeof applySiteSettingsToDOM === 'function') applySiteSettingsToDOM();
+      render();
+      showToast('Website Testing Banner hidden & removed across ALL Admin/Teacher/Student portals!');
     };
 
   
