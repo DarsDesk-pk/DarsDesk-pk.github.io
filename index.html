@@ -1133,6 +1133,7 @@
                 subscriptionConfig: saasRegistry.subscriptionConfig || null,
                 platformSettings: saasRegistry.platformSettings || null,
                 globalNotice: saasRegistry.globalNotice || null,
+                globalPopup: saasRegistry.globalPopup || null,
                 updatedAt: Date.now()
               }, { merge: true });
             }).catch((err) => {
@@ -1147,6 +1148,7 @@
               subscriptionConfig: saasRegistry.subscriptionConfig || null,
               platformSettings: saasRegistry.platformSettings || null,
               globalNotice: saasRegistry.globalNotice || null,
+              globalPopup: saasRegistry.globalPopup || null,
               updatedAt: Date.now()
             }, { merge: true }).catch((err) => {
               console.error('[DarsDesk Cloud Sync Error]', err);
@@ -1499,6 +1501,7 @@
         deletedRecords: state.deletedRecords || [],
         wrongQrAttempts: state.wrongQrAttempts || [],
         popupAnnouncement: state.popupAnnouncement || null,
+        targetedAnnouncements: state.targetedAnnouncements || [],
         galleryPhotos: state.galleryPhotos || [],
         adminCredentials: state.adminCredentials || null,
         academyAccounts: state.academyAccounts || [],
@@ -1538,6 +1541,7 @@
       if (Array.isArray(data.deletedRecords)) { state.deletedRecords = data.deletedRecords; purgeExpiredDeletedRecords(); }
       if (Array.isArray(data.wrongQrAttempts)) state.wrongQrAttempts = data.wrongQrAttempts;
       if (data.popupAnnouncement !== undefined) state.popupAnnouncement = data.popupAnnouncement;
+      if (Array.isArray(data.targetedAnnouncements)) state.targetedAnnouncements = data.targetedAnnouncements;
       if (Array.isArray(data.galleryPhotos)) state.galleryPhotos = data.galleryPhotos;
       if (Array.isArray(data.academyAccounts)) state.academyAccounts = data.academyAccounts;
       if (Array.isArray(data.timetable)) state.timetable = data.timetable;
@@ -1636,8 +1640,8 @@
         if (!__ddHadController || __ddSwRefreshing) return;
         __ddSwRefreshing = true;
         try {
-          if (sessionStorage.getItem('dd_sw_reloaded_v3113') === '1') return;
-          sessionStorage.setItem('dd_sw_reloaded_v3113', '1');
+          if (sessionStorage.getItem('dd_sw_reloaded_v3117') === '1') return;
+          sessionStorage.setItem('dd_sw_reloaded_v3117', '1');
         } catch (e) {}
         window.location.reload();
       });
@@ -1734,6 +1738,7 @@
               if (d.subscriptionConfig && typeof d.subscriptionConfig === 'object') saasRegistry.subscriptionConfig = d.subscriptionConfig;
               if (d.platformSettings && typeof d.platformSettings === 'object') saasRegistry.platformSettings = d.platformSettings;
               if (d.globalNotice && typeof d.globalNotice === 'object') saasRegistry.globalNotice = d.globalNotice;
+              if (d.globalPopup !== undefined) saasRegistry.globalPopup = d.globalPopup;
               saasRegistry = normalizeSaasRegistry(saasRegistry);
               if (typeof sanitizeTenantSiteSettings === 'function') sanitizeTenantSiteSettings(activeInstituteId, state);
               try { localStorage.setItem(SAAS_REGISTRY_KEY, JSON.stringify(saasRegistry)); } catch (e) {}
@@ -3025,8 +3030,14 @@
     function setTab(tab) {
       if (state.activeTab !== tab) pushNavStep();
       state.activeTab = tab;
+      if (tab === 'super-home' || tab === 'super-overview') superAdminSubView = 'overview';
+      else if (tab === 'super-institutes') superAdminSubView = 'institutes';
+      else if (tab === 'super-subscriptions') superAdminSubView = 'subscriptions';
+      else if (tab === 'super-backups') superAdminSubView = 'backups';
+      else if (tab === 'super-settings') superAdminSubView = 'settings';
       state.sidebarOpen = false;
-      saveState();
+      if (state.currentUser && state.currentUser.role === 'superadmin') saveState(false);
+      else saveState();
       render();
       scrollToTopInstant();
     }
@@ -8773,7 +8784,7 @@
               </div>
               <div>
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 border" style="background: ${cTheme.badgeBg}; color: ${cTheme.accentText}; border-color: ${cTheme.borderHex};">
-                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v3.11.3 • LIVE CLOUD SYNC
+                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v3.11.7 • LIVE CLOUD SYNC
                 </div>
                 <h2 class="text-xl font-extrabold" style="color: ${cTheme.accentText};">${escapeHtml(cCfg.brandTitle || 'Creator Master Control Center')}</h2>
                 <p class="text-xs text-zinc-300 mt-0.5">${escapeHtml(cCfg.brandSubtitle || 'Manage institute portals, Admin usernames/passwords, instant locks, and countdown block timers.')}</p>
@@ -8784,19 +8795,10 @@
             </button>
           </div>
 
-          <!-- Clean Section Switcher (Matches Institute Admin Style) -->
-          <div class="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
-            ${[
-              { id: 'overview', label: '📊 Overview' },
-              { id: 'institutes', label: `🏢 Manage Institutes (${insts.length})` },
-              { id: 'subscriptions', label: '💳 Subscriptions' },
-              { id: 'backups', label: '☁️ Backups &amp; Cloud' },
-              { id: 'settings', label: `⚙️ Settings${(gNotice.enabled || getEventBannerConfig().enabled) ? ' • LIVE' : ''}` }
-            ].map(tab => `
-              <button type="button" onclick="setSuperAdminSubView('${tab.id}')" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${superAdminSubView === tab.id ? 'bg-zinc-900 text-amber-300 shadow' : 'text-slate-600 hover:bg-slate-100'}">
-                ${tab.label}
-              </button>
-            `).join('')}
+          <!-- Active Section Breadcrumb (Controlled by Left Sidebar) -->
+          <div class="flex items-center justify-between text-xs font-bold text-slate-500 px-1">
+            <span>Use the left sidebar menu to switch sections (click ☰ to expand/collapse)</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-zinc-900 text-amber-300 uppercase tracking-wider text-[10px]">${escapeHtml(superAdminSubView || 'overview')}</span>
           </div>
 
           ${superAdminSubView === 'settings' ? renderCreatorSettingsSection() : superAdminSubView === 'subscriptions' ? `
@@ -9201,6 +9203,9 @@
                 <p class="text-xs text-slate-500 mt-1">Open the quick modal for Creator Panel Theme, Global Broadcast Notices, Bulk Lock/Unlock All, and Global Countdown Timers.</p>
               </div>
               <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="ddOpenCreatorGlobalPopupModal()" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-extrabold shadow-sm">🎉 Global Event Pop-Up (Eid / Events)</button>
+                <button type="button" onclick="ddHideGlobalNoticeNow()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm">🚫 Hide Global Notice Banner</button>
+                <button type="button" onclick="clearCreatorEventBanner()" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-sm">🚫 Hide Event Banner</button>
                 <button type="button" onclick="openCreatorSettingsModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">Open Quick Broadcast &amp; Theme Modal</button>
                 <button type="button" onclick="downloadFullSaasBackupPDF()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">📄 Complete SaaS PDF Report</button>
                 <button type="button" onclick="exportFullSaasBackupJson()" class="px-3.5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold">🔧 Tech Restore (JSON)</button>
@@ -9932,9 +9937,6 @@
             </div>
             <div class="flex flex-wrap gap-2.5">
               <button onclick="downloadAllTeacherPinsPDF()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5">📄 All PINs PDF</button>
-                <button onclick="openAdminTeacherQRModal()" class="px-4 py-2.5 rounded-xl bg-[#FFD100] hover:bg-amber-400 text-[#0A1630] text-xs font-extrabold shadow-sm flex items-center gap-1.5">
-                <i data-lucide="qr-code" class="w-4 h-4"></i> Scan Teacher QR
-              </button>
               <button onclick="openVerifyIdCardQrModal()" class="saas-3d-btn px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/30 text-xs font-extrabold shadow-sm flex items-center gap-1.5">
                 🪪 Verify ID QR
               </button>
@@ -14888,10 +14890,12 @@
     }
 
     function renderPortalNoticesView() {
+      const __ddMyAnnHtml = (typeof ddRenderMyTargetedAnnouncementsHtml === 'function') ? ddRenderMyTargetedAnnouncementsHtml() : '';
       const siteCfg = getSiteSettings();
       const photos = state.galleryPhotos || [];
       return `
         <div class="space-y-6">
+          ${__ddMyAnnHtml}
           <div class="bg-white rounded-2xl p-6 border-2 border-[#004799]/25 shadow-sm space-y-3">
             <h3 class="font-bold text-[#002F6C] text-base sm:text-lg flex items-center gap-2">
               <i data-lucide="bell" class="w-5 h-5 text-amber-500"></i>
@@ -15162,7 +15166,11 @@
 
       const navItems = isSuperAdmin
         ? [
-            { id: 'super-home', label: 'Super Admin (Institutes)', icon: 'crown' }
+            { id: 'super-overview', label: 'Overview', icon: 'crown' },
+            { id: 'super-institutes', label: 'Manage Institutes', icon: 'building-2' },
+            { id: 'super-subscriptions', label: 'Subscriptions', icon: 'credit-card' },
+            { id: 'super-backups', label: 'Backups & Cloud', icon: 'cloud' },
+            { id: 'super-settings', label: 'Settings & Banners', icon: 'settings' }
           ]
         : isAdmin
         ? [
@@ -15178,6 +15186,7 @@
             { id: 'admin-pdf-archive', label: 'Save Records as PDF', icon: 'file-down' },
             { id: 'admin-deleted', label: 'Deletion Audit Log', icon: 'trash-2' },
             { id: 'admin-settings', label: 'Website Settings', icon: 'settings' },
+            { id: 'admin-announcements', label: 'Announcements', icon: 'megaphone' },
             { id: 'admin-requests', label: 'Requests & Applications', icon: 'inbox' },
             { id: 'admin-about', label: 'About Portal', icon: 'info' }
           ]
@@ -15221,6 +15230,7 @@
         else if (state.activeTab === 'admin-pdf-archive') contentHtml = renderAdminPdfArchiveView();
         else if (state.activeTab === 'admin-deleted') contentHtml = renderAdminDeletedLog();
         else if (state.activeTab === 'admin-settings') contentHtml = renderAdminSettingsView();
+        else if (state.activeTab === 'admin-announcements') contentHtml = renderAdminAnnouncements();
         else if (state.activeTab === 'admin-requests') contentHtml = renderAdminRequestsView();
         else if (state.activeTab === 'admin-about') contentHtml = renderAdminAboutView();
         else contentHtml = renderAdminDashboardHome();
@@ -17674,7 +17684,7 @@ function buildStudentAiReply(student, rawQuery) {
       </div>`;
     }
 
-    // === DARK MODE, PASSWORD TOGGLE & PROFESSIONAL WELCOME TEMPLATE (v3.11.3) ===
+    // === DARK MODE, PASSWORD TOGGLE & PROFESSIONAL WELCOME TEMPLATE (v3.11.7) ===
     const DD_DARK_KEY = 'darsdesk_dark_mode_v1';
 
     function ddTogglePassVis(btn) {
@@ -18330,6 +18340,477 @@ DarsDesk Team`
         return res;
       };
     }
+
+  
+    window.ddHideGlobalNoticeNow = function() {
+      if (!saasRegistry.globalNotice || typeof saasRegistry.globalNotice !== 'object') {
+        saasRegistry.globalNotice = { enabled: false, title: '', message: '' };
+      } else {
+        saasRegistry.globalNotice.enabled = false;
+      }
+      if (typeof saveSaasRegistry === 'function') saveSaasRegistry(true, true);
+      render();
+      showToast('Global Notice Banner hidden across ALL portals & synced to cloud!');
+    };
+
+  
+    // =========================================================================
+    // DarsDesk v3.11.7: Campus Gallery Image Pop-Up & Creator Global Event Pop-Up
+    // =========================================================================
+    window.ddOpenAdminPopupNoticeModal = function() {
+      const cur = (state.popupAnnouncement && typeof state.popupAnnouncement === 'object') ? state.popupAnnouncement : {};
+      const gallery = Array.isArray(state.galleryPhotos) ? state.galleryPhotos : [];
+      openModal(`
+        <form onsubmit="ddSaveAdminPopupNotice(event)" class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div>
+              <h3 class="font-extrabold text-slate-900 text-base">Holiday / Pop-Up Notice (With Image)</h3>
+              <p class="text-xs text-slate-500">Pick an image from Campus Gallery or paste an image URL. Shows once per session.</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1 text-lg leading-none">✕</button>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Announcement Title</label>
+            <input id="dd-pop-title" type="text" required value="${escapeHtml(cur.title || '')}" placeholder="e.g. Quaid-e-Azam Day / Summer Holidays" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Description / Details</label>
+            <textarea id="dd-pop-msg" rows="3" required placeholder="Institute will remain closed..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900">${escapeHtml(cur.message || '')}</textarea>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Pick Image from Campus Gallery</label>
+              <select id="dd-pop-gallery-pick" onchange="const u=this.value; if(u){const el=document.getElementById('dd-pop-img-url'); if(el) el.value=u;}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                <option value="">— Select from Gallery (${gallery.length}) —</option>
+                ${gallery.map((g, idx) => `<option value="${escapeHtml(g.url || g.dataUrl || g.src || '')}">${escapeHtml(g.title || g.caption || ('Gallery Photo ' + (idx + 1)))}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Or Image URL (Optional)</label>
+              <input id="dd-pop-img-url" type="text" value="${escapeHtml(cur.imageUrl || '')}" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Show To</label>
+              <select id="dd-pop-audience" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                <option value="all" ${(cur.audience || 'all') === 'all' ? 'selected' : ''}>All (Teachers + Students/Parents)</option>
+                <option value="teacher" ${cur.audience === 'teacher' ? 'selected' : ''}>Teachers Only</option>
+                <option value="student" ${cur.audience === 'student' ? 'selected' : ''}>Students / Parents Only</option>
+              </select>
+            </div>
+            <label class="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 cursor-pointer self-end">
+              <input id="dd-pop-active" type="checkbox" ${cur.active !== false ? 'checked' : ''} class="w-4 h-4 accent-emerald-600" />
+              <span class="text-xs font-extrabold text-emerald-900">Active (Show Pop-Up)</span>
+            </label>
+          </div>
+          <div class="flex flex-wrap justify-between items-center gap-2 pt-2">
+            ${cur.id ? `<button type="button" onclick="ddClearAdminPopupNotice()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">Remove Notice</button>` : `<span></span>`}
+            <div class="flex gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Cancel</button>
+              <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-sm">Save &amp; Publish to Cloud</button>
+            </div>
+          </div>
+        </form>
+      `);
+    };
+
+    window.ddSaveAdminPopupNotice = function(e) {
+      e.preventDefault();
+      if (typeof ddRequireCloudOnline === 'function' && !ddRequireCloudOnline('publish holiday pop-up')) return;
+      const title = (document.getElementById('dd-pop-title')?.value || '').trim();
+      const message = (document.getElementById('dd-pop-msg')?.value || '').trim();
+      const imageUrl = (document.getElementById('dd-pop-img-url')?.value || '').trim();
+      const audience = document.getElementById('dd-pop-audience')?.value || 'all';
+      const active = Boolean(document.getElementById('dd-pop-active')?.checked);
+      if (!title || !message) return;
+      state.popupAnnouncement = {
+        id: 'POP-' + Date.now(),
+        title,
+        message,
+        imageUrl,
+        audience,
+        active,
+        updatedAt: Date.now()
+      };
+      saveState(true, true);
+      closeModal();
+      render();
+      showToast(active ? 'Holiday Pop-Up Notice published to cloud!' : 'Notice saved (currently hidden).');
+    };
+
+    window.ddOpenCreatorGlobalPopupModal = function() {
+      const cur = (saasRegistry.globalPopup && typeof saasRegistry.globalPopup === 'object') ? saasRegistry.globalPopup : {};
+      openModal(`
+        <form onsubmit="ddSaveCreatorGlobalPopup(event)" class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div>
+              <h3 class="font-extrabold text-zinc-900 text-base">🎉 Global Event Pop-Up (Eid, 12 Rabi-ul-Awal, etc.)</h3>
+              <p class="text-xs text-slate-500">Broadcast a pop-up card across ALL institutes from Creator Admin.</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1 text-lg leading-none">✕</button>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Event / Greeting Title</label>
+            <input id="dd-gpop-title" type="text" required value="${escapeHtml(cur.title || '')}" placeholder="e.g. Eid Mubarak / 12 Rabi-ul-Awal" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Description / Message</label>
+            <textarea id="dd-gpop-msg" rows="3" required placeholder="Warm greetings from DarsDesk..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900">${escapeHtml(cur.message || '')}</textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Event Image URL (Optional)</label>
+            <input id="dd-gpop-img-url" type="text" value="${escapeHtml(cur.imageUrl || '')}" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Show To</label>
+              <select id="dd-gpop-audience" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                <option value="all" ${(cur.audience || 'all') === 'all' ? 'selected' : ''}>All (Admins + Teachers + Students)</option>
+                <option value="admin" ${cur.audience === 'admin' ? 'selected' : ''}>Institute Admins Only</option>
+                <option value="staff_students" ${cur.audience === 'staff_students' ? 'selected' : ''}>Teachers &amp; Students Only</option>
+              </select>
+            </div>
+            <label class="flex items-center gap-2 p-3 rounded-xl bg-purple-50 border border-purple-200 cursor-pointer self-end">
+              <input id="dd-gpop-active" type="checkbox" ${cur.active !== false ? 'checked' : ''} class="w-4 h-4 accent-purple-600" />
+              <span class="text-xs font-extrabold text-purple-900">Active (Show Global Pop-Up)</span>
+            </label>
+          </div>
+          <div class="flex flex-wrap justify-between items-center gap-2 pt-2">
+            ${cur.id ? `<button type="button" onclick="ddClearCreatorGlobalPopup()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">Hide / Remove Global Pop-Up</button>` : `<span></span>`}
+            <div class="flex gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Cancel</button>
+              <button type="submit" class="px-5 py-2 rounded-xl bg-zinc-900 hover:bg-black text-amber-300 text-xs font-extrabold shadow-sm">Publish Globally to Cloud</button>
+            </div>
+          </div>
+        </form>
+      `);
+    };
+
+    window.ddSaveCreatorGlobalPopup = function(e) {
+      e.preventDefault();
+      if (typeof ddRequireCloudOnline === 'function' && !ddRequireCloudOnline('publish global event pop-up')) return;
+      const title = (document.getElementById('dd-gpop-title')?.value || '').trim();
+      const message = (document.getElementById('dd-gpop-msg')?.value || '').trim();
+      const imageUrl = (document.getElementById('dd-gpop-img-url')?.value || '').trim();
+      const audience = document.getElementById('dd-gpop-audience')?.value || 'all';
+      const active = Boolean(document.getElementById('dd-gpop-active')?.checked);
+      if (!title || !message) return;
+      saasRegistry.globalPopup = {
+        id: 'GPOP-' + Date.now(),
+        title,
+        message,
+        imageUrl,
+        audience,
+        active,
+        updatedAt: Date.now()
+      };
+      if (typeof saveSaasRegistry === 'function') saveSaasRegistry(true, true);
+      closeModal();
+      render();
+      showToast(active ? 'Global Event Pop-Up published across all institutes!' : 'Global Event Pop-Up saved (hidden).');
+    };
+
+    window.ddClearCreatorGlobalPopup = function() {
+      saasRegistry.globalPopup = null;
+      if (typeof saveSaasRegistry === 'function') saveSaasRegistry(true, true);
+      closeModal();
+      render();
+      showToast('Global Event Pop-Up hidden & removed across all portals.');
+    };
+
+    window.ddMaybeShowPopupAnnouncement = function() {
+      const role = state.currentUser && state.currentUser.role;
+      if (!role || role === 'superadmin') return false;
+      const mb = document.getElementById('modal-backdrop');
+      if (mb && !mb.classList.contains('hidden')) return false;
+
+      // Priority 1: Creator Global Event Pop-Up
+      const gpop = saasRegistry && saasRegistry.globalPopup;
+      const gpopMatch = gpop && gpop.active && gpop.id && gpop.title && (
+        gpop.audience === 'all' ||
+        (gpop.audience === 'admin' && role === 'admin') ||
+        (gpop.audience === 'staff_students' && (role === 'teacher' || role === 'student'))
+      );
+      if (gpopMatch) {
+        const gKey = 'dd_gpop_seen_' + gpop.id;
+        let seen = false;
+        try { seen = sessionStorage.getItem(gKey) === '1'; } catch (e) {}
+        if (!seen) {
+          openModal(`
+            <div class="relative p-6 text-center space-y-3">
+              <button type="button" onclick="try{sessionStorage.setItem('${gKey}','1');}catch(e){} closeModal();" aria-label="Close" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-black flex items-center justify-center">✕</button>
+              ${gpop.imageUrl ? `<img src="${escapeHtml(gpop.imageUrl)}" alt="Event" class="w-full max-h-56 object-cover rounded-2xl border border-slate-200 shadow-sm" />` : `<div class="w-14 h-14 mx-auto rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center text-3xl">🎉</div>`}
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-purple-700">DarsDesk Official Announcement</div>
+              <h3 class="text-xl font-black text-slate-900">${escapeHtml(gpop.title)}</h3>
+              <div class="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-200 text-sm text-slate-800 whitespace-pre-line leading-relaxed">${escapeHtml(gpop.message)}</div>
+              <button type="button" onclick="try{sessionStorage.setItem('${gKey}','1');}catch(e){} closeModal();" class="w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-black text-amber-300 text-sm font-extrabold">Got It / Close</button>
+            </div>
+          `);
+          return true;
+        }
+      }
+
+      // Priority 2: Institute Holiday / Notice Pop-Up (Teachers & Students/Parents)
+      if (role !== 'teacher' && role !== 'student') return false;
+      const pop = state.popupAnnouncement;
+      if (!pop || !pop.active || !pop.id || !pop.title) return false;
+      if (pop.audience && pop.audience !== 'all' && pop.audience !== role) return false;
+      const dismissKey = 'dd_pop_seen_' + pop.id;
+      try { if (sessionStorage.getItem(dismissKey) === '1') return false; } catch (e) {}
+      const brand = (typeof getBrandInfo === 'function' ? getBrandInfo().name : 'DarsDesk') || 'DarsDesk';
+      openModal(`
+        <div class="relative p-6 text-center space-y-3">
+          <button type="button" onclick="try{sessionStorage.setItem('${dismissKey}','1');}catch(e){} closeModal();" aria-label="Close" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-black flex items-center justify-center">✕</button>
+          ${pop.imageUrl ? `<img src="${escapeHtml(pop.imageUrl)}" alt="Notice" class="w-full max-h-56 object-cover rounded-2xl border border-slate-200 shadow-sm" />` : `<div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-3xl">📢</div>`}
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#004799]">${escapeHtml(brand)} Notice</div>
+          <h3 class="text-xl font-black text-slate-900">${escapeHtml(pop.title)}</h3>
+          <div class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 text-sm text-slate-800 whitespace-pre-line leading-relaxed">${escapeHtml(pop.message)}</div>
+          <button type="button" onclick="try{sessionStorage.setItem('${dismissKey}','1');}catch(e){} closeModal();" class="w-full py-2.5 rounded-xl bg-[#002F6C] hover:bg-[#004799] text-[#FFD100] text-sm font-extrabold">Got It / Close</button>
+        </div>
+      `);
+      return true;
+    };
+
+  
+    // =========================================================================
+    // DarsDesk v3.11.7: Dedicated Targeted Announcements Segment (Cloud-First)
+    // =========================================================================
+    window.ddAnnouncementAudienceLabel = function(a) {
+      if (!a) return 'All';
+      const t = a.audience || 'both';
+      if (t === 'both') return 'Both (Teachers & Students)';
+      if (t === 'teachers') return 'All Teachers';
+      if (t === 'students') return 'All Students';
+      if (t === 'female') return 'Female Students';
+      if (t === 'male') return 'Male Students';
+      if (t === 'single_teacher') return 'Teacher: ' + (a.targetName || a.targetId || '');
+      if (t === 'single_student') return 'Student: ' + (a.targetName || a.targetId || '');
+      return t;
+    };
+
+    window.ddAnnouncementMatchesEntity = function(a, role, entity) {
+      if (!a || !entity) return false;
+      const aud = a.audience || 'both';
+      if (aud === 'both') return role === 'teacher' || role === 'student';
+      if (aud === 'teachers') return role === 'teacher';
+      if (aud === 'students') return role === 'student';
+      if (aud === 'female') return role === 'student' && String(entity.gender || '').toLowerCase() === 'female';
+      if (aud === 'male') return role === 'student' && String(entity.gender || '').toLowerCase() === 'male';
+      if (aud === 'single_teacher') return role === 'teacher' && String(a.targetId) === String(entity.id);
+      if (aud === 'single_student') return role === 'student' && String(a.targetId) === String(entity.id);
+      return false;
+    };
+
+    window.ddOnAnnAudienceChange = function(val) {
+      const tw = document.getElementById('dd-ann-single-teacher-wrap');
+      const sw = document.getElementById('dd-ann-single-student-wrap');
+      if (tw) tw.classList.toggle('hidden', val !== 'single_teacher');
+      if (sw) sw.classList.toggle('hidden', val !== 'single_student');
+    };
+
+    window.ddSubmitTargetedAnnouncement = function(e) {
+      e.preventDefault();
+      if (typeof ddRequireCloudOnline === 'function' && !ddRequireCloudOnline('publish announcement to cloud')) return;
+      const title = (document.getElementById('dd-ann-title')?.value || '').trim();
+      const message = (document.getElementById('dd-ann-msg')?.value || '').trim();
+      const email = (document.getElementById('dd-ann-email')?.value || '').trim();
+      const audience = document.getElementById('dd-ann-audience')?.value || 'both';
+      if (!title || !message) {
+        showToast('Title and description are required.', 'error');
+        return;
+      }
+      let targetId = '';
+      let targetName = '';
+      if (audience === 'single_teacher') {
+        targetId = (document.getElementById('dd-ann-teacher-id')?.value || '').trim();
+        const t = (state.teachers || []).find(x => x.id === targetId);
+        if (!t) { showToast('Please select a teacher.', 'error'); return; }
+        targetName = t.name;
+      } else if (audience === 'single_student') {
+        targetId = (document.getElementById('dd-ann-student-id')?.value || '').trim();
+        const s = (state.students || []).find(x => x.id === targetId);
+        if (!s) { showToast('Please select a student.', 'error'); return; }
+        targetName = s.name;
+      }
+      if (!Array.isArray(state.targetedAnnouncements)) state.targetedAnnouncements = [];
+      const prev = JSON.parse(JSON.stringify(state.targetedAnnouncements));
+      const newAnn = {
+        id: 'ANN-' + Date.now(),
+        title,
+        message,
+        email,
+        audience,
+        targetId,
+        targetName,
+        date: getLocalTodayISO(),
+        time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+        createdAt: Date.now()
+      };
+      state.targetedAnnouncements.unshift(newAnn);
+      try { localStorage.setItem(getInstituteStorageKey(activeInstituteId), JSON.stringify(state)); } catch (err) {}
+      try {
+        const ref = fbDb.collection('academies').doc(getInstituteDocId(activeInstituteId));
+        ref.set(getSharedCloudPayload(), { merge: true })
+          .then(() => {
+            cloudSyncStatus = 'live';
+            cloudInstHasServerDoc = true;
+            cloudInstLoadedForId = activeInstituteId;
+          })
+          .catch(() => {
+            state.targetedAnnouncements = prev;
+            try { localStorage.setItem(getInstituteStorageKey(activeInstituteId), JSON.stringify(state)); } catch (err) {}
+            render();
+            showToast('Cloud save failed! Announcement was NOT published.', 'error');
+          });
+      } catch (err) {
+        state.targetedAnnouncements = prev;
+        render();
+        showToast('Cloud save failed! Announcement was NOT published.', 'error');
+        return;
+      }
+      render();
+      showToast(`Announcement sent to ${ddAnnouncementAudienceLabel(newAnn)} & synced to cloud!`);
+    };
+
+    window.ddDeleteTargetedAnnouncement = function(annId) {
+      if (typeof ddRequireCloudOnline === 'function' && !ddRequireCloudOnline('delete announcement from cloud')) return;
+      if (!Array.isArray(state.targetedAnnouncements)) return;
+      const prev = JSON.parse(JSON.stringify(state.targetedAnnouncements));
+      state.targetedAnnouncements = state.targetedAnnouncements.filter(a => a && a.id !== annId);
+      try { localStorage.setItem(getInstituteStorageKey(activeInstituteId), JSON.stringify(state)); } catch (err) {}
+      try {
+        const ref = fbDb.collection('academies').doc(getInstituteDocId(activeInstituteId));
+        ref.set(getSharedCloudPayload(), { merge: true })
+          .then(() => {
+            cloudSyncStatus = 'live';
+            cloudInstHasServerDoc = true;
+            cloudInstLoadedForId = activeInstituteId;
+          })
+          .catch(() => {
+            state.targetedAnnouncements = prev;
+            try { localStorage.setItem(getInstituteStorageKey(activeInstituteId), JSON.stringify(state)); } catch (err) {}
+            render();
+            showToast('Cloud delete failed! Announcement restored on screen.', 'error');
+          });
+      } catch (err) {
+        state.targetedAnnouncements = prev;
+        render();
+        showToast('Cloud delete failed! Announcement restored on screen.', 'error');
+        return;
+      }
+      render();
+      showToast('Announcement deleted from cloud!');
+    };
+
+    window.renderAdminAnnouncements = function() {
+      const list = Array.isArray(state.targetedAnnouncements) ? state.targetedAnnouncements : [];
+      const teachers = state.teachers || [];
+      const students = state.students || [];
+      return `
+        <div class="space-y-6">
+          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+              <h2 class="text-lg font-extrabold text-[#002F6C] flex items-center gap-2">📢 Announcements &amp; Instructions</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Send instructions, reminders, warnings, or congratulations to All, Teachers, Students, Male/Female, or a single specific Teacher/Student. Synced directly to Firebase Cloud.</p>
+            </div>
+            <form onsubmit="ddSubmitTargetedAnnouncement(event)" class="space-y-3">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Announcement Title *</label>
+                  <input id="dd-ann-title" type="text" required placeholder="e.g. Late Arrival Notice / Congratulations / Event Day" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Send To (Audience) *</label>
+                  <select id="dd-ann-audience" onchange="ddOnAnnAudienceChange(this.value)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                    <option value="both">Both (All Teachers &amp; Students)</option>
+                    <option value="teachers">All Teachers</option>
+                    <option value="students">All Students</option>
+                    <option value="female">Female Students Only</option>
+                    <option value="male">Male Students Only</option>
+                    <option value="single_teacher">Single Specific Teacher</option>
+                    <option value="single_student">Single Specific Student</option>
+                  </select>
+                </div>
+              </div>
+              <div id="dd-ann-single-teacher-wrap" class="hidden">
+                <label class="block text-xs font-bold text-indigo-800 mb-1">Select Specific Teacher</label>
+                <select id="dd-ann-teacher-id" class="w-full px-3.5 py-2 rounded-xl border border-indigo-300 text-sm font-semibold bg-indigo-50/40">
+                  <option value="">— Choose Teacher —</option>
+                  ${teachers.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)} (${escapeHtml(t.id)})</option>`).join('')}
+                </select>
+              </div>
+              <div id="dd-ann-single-student-wrap" class="hidden">
+                <label class="block text-xs font-bold text-emerald-800 mb-1">Select Specific Student</label>
+                <select id="dd-ann-student-id" class="w-full px-3.5 py-2 rounded-xl border border-emerald-300 text-sm font-semibold bg-emerald-50/40">
+                  <option value="">— Choose Student —</option>
+                  ${students.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} — ${escapeHtml(s.classId || '')} (${escapeHtml(s.id)})</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Description / Message *</label>
+                <textarea id="dd-ann-msg" rows="3" required placeholder="Write clear instructions, greeting, or notice..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900"></textarea>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Email (Optional)</label>
+                  <input id="dd-ann-email" type="email" placeholder="Optional email address (e.g. teacher@example.com)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900" />
+                </div>
+                <button type="submit" class="w-full md:w-auto justify-self-end px-6 py-2.5 rounded-xl bg-[#002F6C] hover:bg-[#004799] text-[#FFD100] text-sm font-extrabold shadow-sm">
+                  Publish Announcement to Cloud
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
+            <h3 class="text-sm font-extrabold text-slate-900">Published Announcements (${list.length})</h3>
+            ${list.length === 0 ? `<div class="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">No announcements published yet.</div>` : `
+              <div class="space-y-3">
+                ${list.map(a => `
+                  <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800 border border-indigo-200 mb-1">${escapeHtml(ddAnnouncementAudienceLabel(a))}</span>
+                        <div class="font-extrabold text-slate-900 text-sm">${escapeHtml(a.title)}</div>
+                        <div class="text-[11px] text-slate-500 font-mono">${escapeHtml(a.date || '')} • ${escapeHtml(a.time || '')}${a.email ? ` • <a href="mailto:${escapeHtml(a.email)}" class="text-blue-600 underline">${escapeHtml(a.email)}</a>` : ''}</div>
+                      </div>
+                      <button type="button" onclick="if(confirm('Delete this announcement from cloud?')) ddDeleteTargetedAnnouncement('${escapeHtml(a.id)}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">Delete</button>
+                    </div>
+                    <div class="text-xs text-slate-800 whitespace-pre-line leading-relaxed bg-white p-3 rounded-lg border border-slate-100">${escapeHtml(a.message)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    };
+
+    window.ddRenderMyTargetedAnnouncementsHtml = function() {
+      const role = state.currentUser && state.currentUser.role;
+      const entity = (typeof getCurrentEntity === 'function') ? getCurrentEntity() : null;
+      if (!role || !entity || (role !== 'teacher' && role !== 'student')) return '';
+      const mine = (state.targetedAnnouncements || []).filter(a => ddAnnouncementMatchesEntity(a, role, entity));
+      if (!mine.length) return '';
+      return `
+        <div class="bg-white rounded-2xl p-5 border-2 border-indigo-200 shadow-sm space-y-3">
+          <div class="flex items-center gap-2 text-sm font-extrabold text-[#002F6C]">📢 Announcements &amp; Instructions (${mine.length})</div>
+          <div class="space-y-2.5">
+            ${mine.map(a => `
+              <div class="p-3.5 rounded-xl bg-indigo-50/50 border border-indigo-100 space-y-1">
+                <div class="flex flex-wrap items-center justify-between gap-1">
+                  <div class="font-extrabold text-slate-900 text-sm">${escapeHtml(a.title)}</div>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-indigo-700 border border-indigo-200">${escapeHtml(ddAnnouncementAudienceLabel(a))}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 font-mono">${escapeHtml(a.date || '')} • ${escapeHtml(a.time || '')}</div>
+                <div class="text-xs text-slate-800 whitespace-pre-line leading-relaxed pt-1">${escapeHtml(a.message)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    };
 
   </script>
   <div id="print-root" class="hidden"></div>
