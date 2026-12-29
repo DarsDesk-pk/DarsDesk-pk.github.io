@@ -1102,20 +1102,60 @@
       try {
         localStorage.setItem(SAAS_REGISTRY_KEY, JSON.stringify(saasRegistry));
       } catch (e) {}
-      if (syncCloud && fbDb && (cloudRegistryLoaded || forceWrite)) {
+      if (!syncCloud) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        cloudSyncStatus = 'local';
+        if (typeof showToast === 'function') showToast('No internet connection! Institute was NOT saved to cloud.', 'error');
+        return;
+      }
+      if (!fbDb) {
+        cloudSyncStatus = 'local';
+        if (typeof showToast === 'function') showToast('Cloud database not connected! Please refresh and try again.', 'error');
+        return;
+      }
+      const regRef = fbDb.collection('academies').doc('saas_master_registry_v1');
+      if (cloudRegistryLoaded || forceWrite) {
         try {
-          fbDb.collection('academies').doc('saas_master_registry_v1').set({
-            superAdminCredentials: saasRegistry.superAdminCredentials,
-            institutes: saasRegistry.institutes,
-            saasRevenue: saasRegistry.saasRevenue || [],
-            subscriptionConfig: saasRegistry.subscriptionConfig || null,
-            platformSettings: saasRegistry.platformSettings || null,
-            globalNotice: saasRegistry.globalNotice || null,
-            updatedAt: Date.now()
-          }, { merge: true }).catch(() => {});
+          if (!cloudRegistryLoaded && forceWrite) {
+            // Data-safe merge when creating/updating before initial snapshot finishes
+            regRef.get().then((snap) => {
+              const serverInsts = (snap.exists && snap.data() && Array.isArray(snap.data().institutes)) ? snap.data().institutes : [];
+              const mergedById = {};
+              serverInsts.forEach(i => { if (i && i.id) mergedById[i.id] = i; });
+              (saasRegistry.institutes || []).forEach(i => { if (i && i.id) mergedById[i.id] = i; });
+              saasRegistry.institutes = Object.values(mergedById);
+              try { localStorage.setItem(SAAS_REGISTRY_KEY, JSON.stringify(saasRegistry)); } catch (e) {}
+              cloudRegistryLoaded = true;
+              return regRef.set({
+                superAdminCredentials: saasRegistry.superAdminCredentials,
+                institutes: saasRegistry.institutes,
+                saasRevenue: saasRegistry.saasRevenue || [],
+                subscriptionConfig: saasRegistry.subscriptionConfig || null,
+                platformSettings: saasRegistry.platformSettings || null,
+                globalNotice: saasRegistry.globalNotice || null,
+                updatedAt: Date.now()
+              }, { merge: true });
+            }).catch((err) => {
+              console.error('[DarsDesk Cloud Sync Error]', err);
+              if (typeof showToast === 'function') showToast('Cloud sync failed. Check internet & Firebase rules.', 'error');
+            });
+          } else {
+            regRef.set({
+              superAdminCredentials: saasRegistry.superAdminCredentials,
+              institutes: saasRegistry.institutes,
+              saasRevenue: saasRegistry.saasRevenue || [],
+              subscriptionConfig: saasRegistry.subscriptionConfig || null,
+              platformSettings: saasRegistry.platformSettings || null,
+              globalNotice: saasRegistry.globalNotice || null,
+              updatedAt: Date.now()
+            }, { merge: true }).catch((err) => {
+              console.error('[DarsDesk Cloud Sync Error]', err);
+              if (typeof showToast === 'function') showToast('Cloud sync failed. Check internet & Firebase rules.', 'error');
+            });
+          }
         } catch (e) {}
-      } else if (syncCloud && fbDb && !cloudRegistryLoaded) {
-        console.warn('[DarsDesk Data-Safe] Blocked registry cloud write before initial snapshot loaded.');
+      } else {
+        console.warn('[DarsDesk Data-Safe] Queued registry write — initial snapshot still loading.');
       }
     }
 
@@ -1692,7 +1732,7 @@
             // Do NOT blindly overwrite server registry with defaults
             cloudRegistryLoaded = true;
           }
-        }, () => {});
+        }, (err) => { console.error('[DarsDesk Registry Listener Error]', err); cloudSyncStatus = 'local'; });
 
         attachInstituteFirestoreListener(activeInstituteId);
       } catch (e) {
@@ -1872,6 +1912,14 @@
       return { purgedCount };
     }
 
+    let __ddLastOfflineToastAt = 0;
+    function ddNotifyCloudError(msg) {
+      const now = Date.now();
+      if (now - __ddLastOfflineToastAt < 3500) return;
+      __ddLastOfflineToastAt = now;
+      if (typeof showToast === 'function') showToast(msg, 'error');
+    }
+
     function saveState(syncCloud = true, forceWrite = false) {
       if (state._instId && state._instId !== activeInstituteId) return;
       state._instId = activeInstituteId;
@@ -1880,14 +1928,52 @@
       try {
         localStorage.setItem(getInstituteStorageKey(activeInstituteId), JSON.stringify(state));
       } catch (e) {}
-      if (syncCloud && fbDb && (cloudInstLoadedForId === activeInstituteId || forceWrite)) {
+      if (!syncCloud) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        cloudSyncStatus = 'local';
+        ddNotifyCloudError('No internet connection! Data could NOT be saved to cloud. Connect internet and save again.');
+        return;
+      }
+      if (!fbDb) {
+        cloudSyncStatus = 'local';
+        ddNotifyCloudError('Cloud database not connected! Data could NOT be saved online. Please refresh the page.');
+        return;
+      }
+      const targetInstId = activeInstituteId;
+      const docRef = fbDb.collection('academies').doc(getInstituteDocId(targetInstId));
+      const doWrite = () => {
+        docRef.set(getSharedCloudPayload(), { merge: true })
+          .then(() => {
+            if (targetInstId === activeInstituteId) {
+              cloudSyncStatus = 'live';
+              cloudInstHasServerDoc = true;
+              cloudInstLoadedForId = targetInstId;
+            }
+          })
+          .catch((err) => {
+            console.error('[DarsDesk Cloud Save Error]', err);
+            cloudSyncStatus = 'local';
+            ddNotifyCloudError('Cloud save failed! Data was NOT saved online. Check your internet and try again.');
+          });
+      };
+      if (cloudInstLoadedForId === targetInstId || forceWrite) {
+        try { doWrite(); } catch (e) {
+          cloudSyncStatus = 'local';
+          ddNotifyCloudError('Cloud save failed! Please check your internet connection.');
+        }
+      } else {
+        // Never silently drop a user save — push directly with merge: true after checking connection
         try {
-          fbDb.collection('academies').doc(getInstituteDocId(activeInstituteId)).set(getSharedCloudPayload(), { merge: true })
-            .then(() => { cloudSyncStatus = 'live'; cloudInstHasServerDoc = true; })
-            .catch(() => { cloudSyncStatus = 'local'; });
-        } catch (e) {}
-      } else if (syncCloud && fbDb && cloudInstLoadedForId !== activeInstituteId) {
-        console.warn('[DarsDesk Data-Safe] Blocked institute cloud write before initial snapshot loaded for', activeInstituteId);
+          docRef.get({ source: 'server' })
+            .then(() => doWrite())
+            .catch(() => {
+              cloudSyncStatus = 'local';
+              ddNotifyCloudError('Cloud not reachable right now! Data was NOT saved online. Check internet and try again.');
+            });
+        } catch (e) {
+          cloudSyncStatus = 'local';
+          ddNotifyCloudError('Cloud save failed! Check your internet connection.');
+        }
       }
     }
 
@@ -6736,10 +6822,10 @@
           if (!inst.lockScope) inst.lockScope = 'full';
           syncInstituteCredentialsToStorage(inst.id, adminPhone, adminPassword);
         }
-        saveSaasRegistry();
+        saveSaasRegistry(true, true);
         closeModal();
         render();
-        showToast(`${name} updated!`);
+        showToast(`${name} updated & synced to cloud!`);
       } else {
         const newId = 'INST-' + Date.now();
         const newInst = {
@@ -6778,13 +6864,16 @@
               whatsappAlertLog: [], subscriptions: [],
               adminCredentials: freshState.adminCredentials,
               siteSettings: freshState.siteSettings, updatedAt: Date.now()
-            }).catch(() => {});
+            }).catch((err) => {
+              console.error('[DarsDesk New Institute Cloud Error]', err);
+              if (typeof showToast === 'function') showToast('Institute cloud setup failed! Check internet and try again.', 'error');
+            });
           } catch (err) {}
         }
-        saveSaasRegistry();
+        saveSaasRegistry(true, true);
         closeModal();
         render();
-        showToast(`${name} registered!`);
+        showToast(`${name} registered & synced to cloud!`);
       }
     }
 
@@ -8487,7 +8576,7 @@
               </div>
               <div>
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 border" style="background: ${cTheme.badgeBg}; color: ${cTheme.accentText}; border-color: ${cTheme.borderHex};">
-                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v3.7 • FULL-WIDTH & FIXED
+                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v3.9 • LIVE CLOUD SYNC
                 </div>
                 <h2 class="text-xl font-extrabold" style="color: ${cTheme.accentText};">${escapeHtml(cCfg.brandTitle || 'Creator Master Control Center')}</h2>
                 <p class="text-xs text-zinc-300 mt-0.5">${escapeHtml(cCfg.brandSubtitle || 'Manage institute portals, Admin usernames/passwords, instant locks, and countdown block timers.')}</p>
@@ -17241,7 +17330,7 @@ function buildStudentAiReply(student, rawQuery) {
       </div>`;
     }
 
-    // === DARK MODE, PASSWORD TOGGLE & PROFESSIONAL WELCOME TEMPLATE (v3.7) ===
+    // === DARK MODE, PASSWORD TOGGLE & PROFESSIONAL WELCOME TEMPLATE (v3.9) ===
     const DD_DARK_KEY = 'darsdesk_dark_mode_v1';
 
     function ddTogglePassVis(btn) {
