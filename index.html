@@ -1799,11 +1799,11 @@
       const DAY = 24 * 60 * 60 * 1000;
       return {
         leaveDays: clampDays(s.leaveExpiryDays, 14),
-        activityDays: clampDays(s.activityExpiryDays, 90),
-        noticesDays: clampDays(s.noticesExpiryDays, 30),
+        activityDays: clampDays(s.activityExpiryDays, 365),
+        noticesDays: clampDays(s.noticesExpiryDays, 90),
         leaveMs: clampDays(s.leaveExpiryDays, 14) * DAY,
-        activityMs: clampDays(s.activityExpiryDays, 90) * DAY,
-        noticesMs: clampDays(s.noticesExpiryDays, 30) * DAY
+        activityMs: clampDays(s.activityExpiryDays, 365) * DAY,
+        noticesMs: clampDays(s.noticesExpiryDays, 90) * DAY
       };
     }
 
@@ -3423,7 +3423,7 @@
         customLogoDataUrl: '',
         themePreset: 'royal-blue',
         leaveExpiryDays: Number((typeof getCreatorSettings === 'function' && getCreatorSettings().defaultLeaveExpiryDays) ?? 14),
-        activityExpiryDays: Number((typeof getCreatorSettings === 'function' && getCreatorSettings().defaultActivityExpiryDays) ?? 90),
+        activityExpiryDays: Number((typeof getCreatorSettings === 'function' && getCreatorSettings().defaultActivityExpiryDays) ?? 365),
         noticesExpiryDays: Number((typeof getCreatorSettings === 'function' && getCreatorSettings().defaultNoticesExpiryDays) ?? 30),
         defaultCheckInTime: (typeof getCreatorSettings === 'function' && getCreatorSettings().defaultCheckInTime) || '08:00',
         defaultCheckOutTime: (typeof getCreatorSettings === 'function' && getCreatorSettings().defaultCheckOutTime) || '14:00',
@@ -8322,6 +8322,9 @@
         globalTestingBannerSubtext: '(It may contain some errors)',
         globalTestingBannerStyle: 'red',
         globalShowAchiAi: true,
+        globalShowAboutWarning: true,
+        globalAboutWarningEn: '',
+        globalAboutWarningUr: '',
         requireCredsOnDelete: true,
         defaultTagline: 'Academic Management Portal',
         defaultFooterNote: 'Powered by DarsDesk',
@@ -8443,6 +8446,12 @@
       if (tStyle && BANNER_STYLE_PRESETS[tStyle]) cfg.globalTestingBannerStyle = tStyle;
       cfg.globalShowAchiAi = Boolean(document.getElementById('ctrl-achi-ai')?.checked);
       cfg.requireCredsOnDelete = Boolean(document.getElementById('ctrl-req-delete-creds')?.checked);
+      const abWarnChk = document.getElementById('ctrl-about-warning-show');
+      if (abWarnChk) cfg.globalShowAboutWarning = Boolean(abWarnChk.checked);
+      const abWarnEn = document.getElementById('ctrl-about-warning-en');
+      if (abWarnEn) cfg.globalAboutWarningEn = (abWarnEn.value || '').trim();
+      const abWarnUr = document.getElementById('ctrl-about-warning-ur');
+      if (abWarnUr) cfg.globalAboutWarningUr = (abWarnUr.value || '').trim();
       saveSaasRegistry(true);
       applySiteSettingsToDOM();
       render();
@@ -8803,7 +8812,7 @@
               </div>
               <div>
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 border" style="background: ${cTheme.badgeBg}; color: ${cTheme.accentText}; border-color: ${cTheme.borderHex};">
-                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v3.11.7 • LIVE CLOUD SYNC
+                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v3.12 • LIVE CLOUD SYNC
                 </div>
                 <h2 class="text-xl font-extrabold" style="color: ${cTheme.accentText};">${escapeHtml(cCfg.brandTitle || 'Creator Master Control Center')}</h2>
                 <p class="text-xs text-zinc-300 mt-0.5">${escapeHtml(cCfg.brandSubtitle || 'Manage institute portals, Admin usernames/passwords, instant locks, and countdown block timers.')}</p>
@@ -9127,6 +9136,22 @@
                 <select id="ctrl-testing-style" class="px-3 py-2 rounded-xl border border-amber-300 text-xs font-bold bg-white">
                   ${Object.entries(BANNER_STYLE_PRESETS).map(([k, v]) => `<option value="${k}" ${(cfg.globalTestingBannerStyle || 'red') === k ? 'selected' : ''}>${v.label}</option>`).join('')}
                 </select>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2.5">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="ctrl-about-warning-show" type="checkbox" ${cfg.globalShowAboutWarning !== false ? 'checked' : ''} class="w-4 h-4 accent-rose-600" />
+                <span class="text-xs font-extrabold text-rose-950">Global Warning Manager: Show About Portal Policy Warning (All Institutes)</span>
+              </label>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-bold text-rose-900 mb-1">Custom English Warning (Leave blank for auto-retention text)</label>
+                  <textarea id="ctrl-about-warning-en" rows="2" placeholder="Optional custom English warning text..." class="w-full px-3 py-2 rounded-xl border border-rose-300 text-xs bg-white">${escapeHtml(cfg.globalAboutWarningEn || '')}</textarea>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-rose-900 mb-1">Custom Urdu Warning (خالی چھوڑیں تو خودکار متن چلے گا)</label>
+                  <textarea id="ctrl-about-warning-ur" dir="rtl" rows="2" placeholder="اردو میں وارننگ لکھیں..." class="w-full px-3 py-2 rounded-xl border border-rose-300 text-xs bg-white">${escapeHtml(cfg.globalAboutWarningUr || '')}</textarea>
+                </div>
               </div>
             </div>
             <div class="flex flex-wrap gap-2 pt-1">
@@ -11181,15 +11206,12 @@
                   </select>
                 </div>
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Category</label>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="block text-[11px] font-semibold text-slate-600">Category / Header</label>
+                    <button type="button" onclick="ddOpenExpenseHeadersModal()" class="text-[10px] font-extrabold text-[#004799] hover:underline">+ Manage Headers</button>
+                  </div>
                   <select id="acc-cat" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
-                    <option value="Rent &amp; Utilities">Rent &amp; Utilities</option>
-                    <option value="Stationery &amp; Printing">Stationery &amp; Printing</option>
-                    <option value="Tea &amp; Hospitality">Tea &amp; Hospitality</option>
-                    <option value="Marketing &amp; Ads">Marketing &amp; Ads</option>
-                    <option value="Maintenance">Maintenance</option>
-                    <option value="Test / Notes Sale">Test / Notes Sale (Income)</option>
-                    <option value="Other">Other</option>
+                    ${(typeof ddGetAllExpenseCategories === 'function' ? ddGetAllExpenseCategories() : ['Rent & Utilities','Water Bill','Electricity Bill','Building Rent','Stationery & Printing','Tea & Hospitality','Marketing & Ads','Maintenance','Test / Notes Sale','Other']).map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join('')}
                   </select>
                 </div>
                 <div>
@@ -11237,7 +11259,7 @@
                     </button>
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-bold">1-Year Fees & Salary • 90-Day Activity</span>
+                    <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-bold">12-Month Retention • ${Math.round((Number(getSiteSettings().activityExpiryDays)||365)/30)}-Mo Activity</span>
                     <button type="button" onclick="openAddBulkMonthExpenseModal('${selMonth}')" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">
                       + Add Full Month Expense
                     </button>
@@ -12015,12 +12037,12 @@
       if (e) e.preventDefault();
       const s = ensureSiteSettings();
       const leaveDays = Number(document.getElementById('setting-leave-expiry-days')?.value || 14);
-      const actDays = Number(document.getElementById('setting-activity-expiry-days')?.value || 90);
-      const noticeDays = Number(document.getElementById('setting-notices-expiry-days')?.value || 30);
+      const actDays = Number(document.getElementById('setting-activity-expiry-days')?.value || 365);
+      const noticeDays = Number(document.getElementById('setting-notices-expiry-days')?.value || 90);
 
       s.leaveExpiryDays = (!isNaN(leaveDays) && leaveDays >= 1) ? leaveDays : 14;
-      s.activityExpiryDays = (!isNaN(actDays) && actDays >= 1) ? actDays : 90;
-      s.noticesExpiryDays = (!isNaN(noticeDays) && noticeDays >= 1) ? noticeDays : 30;
+      s.activityExpiryDays = (!isNaN(actDays) && actDays >= 1) ? actDays : 365;
+      s.noticesExpiryDays = (!isNaN(noticeDays) && noticeDays >= 1) ? noticeDays : 90;
 
       s.defaultCheckInTime = document.getElementById('setting-default-checkin')?.value || '08:00';
       s.defaultCheckOutTime = document.getElementById('setting-default-checkout')?.value || '14:00';
@@ -12050,6 +12072,8 @@
 
       const aiChk = document.getElementById('setting-show-achi-ai');
       if (aiChk) s.showAchiAi = Boolean(aiChk.checked);
+      const abWarnAdminChk = document.getElementById('setting-show-about-warning');
+      if (abWarnAdminChk) s.showAboutPortalWarning = Boolean(abWarnAdminChk.checked);
 
       if (typeof purgeExpiredThreeMonthData === 'function') purgeExpiredThreeMonthData(state);
       saveState(true);
@@ -12503,15 +12527,15 @@
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Attendance, Marks &amp; Accounts Expiry</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Attendance, Marks &amp; Accounts Retention</label>
                 <select id="setting-activity-expiry-days" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white">
-                  ${[30, 60, 90, 180, 365].map(d => `<option value="${d}" ${Number(s.activityExpiryDays) === d ? 'selected' : ''}>${d} Days${d === 90 ? ' (3 Months - Default)' : d === 365 ? ' (1 Year)' : ''}</option>`).join('')}
+                  ${[90, 180, 365, 730].map(d => `<option value="${d}" ${Number(s.activityExpiryDays || 365) === d ? 'selected' : ''}>${d === 90 ? '3 Months (90 Days)' : d === 180 ? '6 Months (180 Days)' : d === 365 ? '12 Months / 1 Year (Default)' : '24 Months / 2 Years'}</option>`).join('')}
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Shared Photos / Notices Expiry</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1">PDF Archive / Notices / Photos Expiry</label>
                 <select id="setting-notices-expiry-days" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white">
-                  ${[7, 14, 30, 60, 90].map(d => `<option value="${d}" ${Number(s.noticesExpiryDays) === d ? 'selected' : ''}>${d} Days${d === 30 ? ' (1 Month - Default)' : ''}</option>`).join('')}
+                  ${[30, 60, 90, 180, 365].map(d => `<option value="${d}" ${Number(s.noticesExpiryDays || 90) === d ? 'selected' : ''}>${d} Days${d === 90 ? ' (3 Months - Default)' : d === 365 ? ' (1 Year)' : ''}</option>`).join('')}
                 </select>
               </div>
             </div>
@@ -12606,6 +12630,10 @@
               <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
                 <input id="setting-show-achi-ai" type="checkbox" ${s.showAchiAi !== false ? 'checked' : ''} class="w-4 h-4 rounded text-indigo-600" />
                 Enable Floating Achi AI Assistant
+              </label>
+              <label class="inline-flex items-center gap-2 text-xs font-bold text-rose-700 cursor-pointer">
+                <input id="setting-show-about-warning" type="checkbox" ${s.showAboutPortalWarning !== false ? 'checked' : ''} class="w-4 h-4 rounded text-rose-600" />
+                Show Bilingual Warning in About Portal
               </label>
             </div>
           </form>
@@ -14890,23 +14918,60 @@
             </div>
           </div>
 
-          <div class="rounded-2xl p-6 bg-rose-50 border-2 border-rose-400 shadow-sm space-y-2.5">
-            <div class="flex items-center gap-2 text-rose-800 font-extrabold text-base">
-              <span>⚠️</span>
-              <span>IMPORTANT: 3-Month Automatic Data Deletion Policy</span>
-            </div>
-            <p class="text-xs sm:text-sm text-rose-900 leading-relaxed">
-              <strong>Warning:</strong> Har teacher aur student ka activity data (Attendance, Salary Paid/Unpaid logs, RTS Rounds/Tests, Fee Payment logs aur Daily Expenses) apni entry ki tareekh se <strong>3 maheene (90 din)</strong> baad system se khud-ba-khud delete ho jata hai, taake portal hamesha tez aur halka rahe. Sirf registered Students aur Teachers ke profiles permanent rehte hain.
-            </p>
-            <p class="text-xs sm:text-sm text-rose-900 font-bold">
-              Please remember to save your complete records as a PDF at the end of every month from the dashboard or Student Profile using <u>Save Records as PDF</u>.
-            </p>
-            <div class="pt-2">
-              <button onclick="state.activeTab='admin-pdf-archive'; render();" class="px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold shadow-sm">
-                Open Save Records as PDF Dashboard →
-              </button>
-            </div>
-          </div>
+          ${(() => {
+            const cCfg = (typeof getCreatorSettings === 'function') ? getCreatorSettings() : {};
+            const adminShow = siteCfg.showAboutPortalWarning !== false;
+            const creatorShow = cCfg.globalShowAboutWarning !== false;
+            const retDays = Math.max(1, Number(siteCfg.activityExpiryDays) || 365);
+            const retMonths = Math.max(1, Math.round(retDays / 30));
+            const pdfDays = Math.max(1, Number(siteCfg.noticesExpiryDays) || 90);
+            const pdfMonths = Math.max(1, Math.round(pdfDays / 30));
+            const enText = cCfg.globalAboutWarningEn || `All teachers' and students' activity records (Attendance, Marks, and Daily Accounts) remain safely stored for ${retMonths} month${retMonths > 1 ? 's' : ''} (${retDays} days). Shared notices/photos and temporary PDF cache follow a ${pdfMonths}-month (${pdfDays}-day) expiry cycle. Registered student and teacher profiles stay permanent. Please export your monthly PDF backup regularly.`;
+            const urText = cCfg.globalAboutWarningUr || `تمام اساتذہ اور طلبہ کا حاضری، نمبرز اور روزانہ کے حساب کتاب کا ڈیٹا ${retMonths} مہینے (${retDays} دن) تک محفوظ رہتا ہے۔ نوٹس، تصاویر اور عارضی پی ڈی ایف فائلیں ${pdfMonths} مہینے (${pdfDays} دن) کے بعد خودکار طریقے سے صاف ہو جاتی ہیں۔ رجسٹرڈ طلبہ اور اساتذہ کے پروفائلز ہمیشہ محفوظ رہتے ہیں۔ براہِ کرم ہر ماہ اپنا مکمل PDF بیک اپ محفوظ کریں۔`;
+            return `
+              <div class="rounded-2xl p-5 bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-extrabold text-slate-900">Active Retention Policy: ${retMonths} Months (${retDays} Days) Attendance &amp; Records • ${pdfMonths} Months (${pdfDays} Days) PDF/Notices</div>
+                  <div class="text-[11px] text-slate-500">You can change durations anytime in Website Settings → Portal Timers.</div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="ddToggleAboutPortalWarning()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold shadow-sm ${adminShow ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
+                    ${adminShow ? 'Hide Policy Warning' : 'Show Policy Warning'}
+                  </button>
+                  <button type="button" onclick="state.activeTab='admin-settings'; render();" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-bold">
+                    Change Retention Settings
+                  </button>
+                </div>
+              </div>
+              ${(adminShow && creatorShow) ? `
+                <div class="rounded-2xl p-6 bg-rose-50 border-2 border-rose-400 shadow-sm space-y-4">
+                  <div class="flex items-center gap-2 text-rose-800 font-extrabold text-base">
+                    <span>⚠️</span>
+                    <span>IMPORTANT: Data Retention Policy (${retMonths}-Month / ${retDays}-Day Cycle)</span>
+                  </div>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 rounded-xl bg-white/80 border border-rose-200 text-xs sm:text-sm text-rose-950 leading-relaxed">
+                      <div class="text-[11px] font-extrabold uppercase tracking-wider text-rose-700 mb-1.5">English Notice</div>
+                      <p>${escapeHtml(enText)}</p>
+                    </div>
+                    <div dir="rtl" class="p-4 rounded-xl bg-white/80 border border-rose-200 text-xs sm:text-sm text-rose-950 leading-loose text-right">
+                      <div class="text-[11px] font-extrabold text-rose-700 mb-1.5">اردو ہدایت</div>
+                      <p>${escapeHtml(urText)}</p>
+                    </div>
+                  </div>
+                  <div class="pt-1 flex flex-wrap gap-2">
+                    <button onclick="state.activeTab='admin-pdf-archive'; render();" class="px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold shadow-sm">
+                      Open Save Records as PDF Dashboard →
+                    </button>
+                  </div>
+                </div>
+              ` : `
+                <div class="rounded-2xl p-4 bg-slate-100 border border-dashed border-slate-300 text-xs text-slate-600 font-semibold text-center">
+                  Policy warning banner is currently hidden. Click <strong>Show Policy Warning</strong> above to turn it back on.
+                </div>
+              `}
+            `;
+          })()}
         </div>
       `;
     }
@@ -16243,6 +16308,42 @@ function buildStudentAiReply(student, rawQuery) {
           }
         }
 
+        if (flow.type === 'create_announcement') {
+          if (flow.step === 'ask_title') {
+            flow.data.title = q.trim();
+            flow.step = 'ask_audience';
+            return `Title note kar liya: <strong>${escapeHtml(flow.data.title)}</strong>.<br>Yeh announcement kisko bhejni hai? Likhein: <strong>both</strong>, <strong>teachers</strong>, <strong>students</strong>, <strong>male</strong>, ya <strong>female</strong>:`;
+          }
+          if (flow.step === 'ask_audience') {
+            const audMap = { both: 'both', all: 'both', teachers: 'teachers', teacher: 'teachers', students: 'students', student: 'students', male: 'male', female: 'female' };
+            const picked = audMap[q.trim().toLowerCase()] || 'both';
+            flow.data.audience = picked;
+            flow.step = 'ask_message';
+            return `Audience set: <strong>${escapeHtml(picked.toUpperCase())}</strong>.<br>Ab poora <strong>message / description</strong> likhein:`;
+          }
+          if (flow.step === 'ask_message') {
+            const msg = q.trim();
+            if (!msg) return `Message khali nahi ho sakta — baraye meherbani description likhein.`;
+            const ann = {
+              id: 'ANN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
+              title: flow.data.title,
+              message: msg,
+              audience: flow.data.audience || 'both',
+              targetId: '',
+              targetName: '',
+              email: '',
+              createdAt: Date.now(),
+              createdBy: (state.session && state.session.name) || 'Admin'
+            };
+            if (!Array.isArray(state.announcements)) state.announcements = [];
+            state.announcements.unshift(ann);
+            aiChatState.pendingAdminFlow = null;
+            if (typeof saveState === 'function') saveState(true, true);
+            render();
+            return `${aiDoneBadge('Announcement Published')}<br><strong>${escapeHtml(ann.title)}</strong> (${escapeHtml(ann.audience.toUpperCase())}) publish ho gaya hai!`;
+          }
+        }
+
         if (flow.type === 'change_salary') {
           if (flow.step === 'ask_teacher') {
             const matches = findTeacherByQuery(q);
@@ -16422,6 +16523,11 @@ function buildStudentAiReply(student, rawQuery) {
         saveState();
         render();
         return `${aiDoneBadge('Institute Announcement Updated')}<br>Aapke institute ka announcement banner ab <strong>${turnOn ? 'ON (Visible)' : 'OFF (Hidden)'}</strong> kar diya gaya hai.`;
+      }
+
+      if (/(create|send|make|publish|naya|new|bhejo|likho).*(announcement|notice|hidayat|اعلان)|(announcement|notice|hidayat|اعلان).*(create|send|make|publish|bhejo|likho)/.test(ql)) {
+        aiChatState.pendingAdminFlow = { type: 'create_announcement', step: 'ask_title', data: {} };
+        return `Zaroor! Main chat se hi announcement publish kar deta hoon.<br>Sab se pehle <strong>Announcement ka Title</strong> likhein:`;
       }
 
       if (/(add|naya|new|shamil|register).*(teacher|ustad|staff|ٹیچر)|(teacher|ٹیچر).*(add|naya|new|shamil|register)/.test(ql)) {
@@ -16887,6 +16993,7 @@ function buildStudentAiReply(student, rawQuery) {
             <div class="text-xs text-slate-600">${statusNote}</div>
             <div class="flex flex-wrap gap-1.5 pt-1">
               <button onclick="submitAiQuery('Naya teacher add karo')" class="px-2.5 py-1 rounded-lg bg-[#004799] text-white text-[11px] font-bold">+ Add New Teacher</button>
+              <button onclick="submitAiQuery('Create announcement')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">+ Announcement</button>
               <button onclick="submitAiQuery('Is mahine ke expenses aur losses batao')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-bold">Expenses &amp; Losses</button>
               <button onclick="submitAiQuery('What can you do?')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-bold">All Commands</button>
             </div>
@@ -18645,7 +18752,7 @@ DarsDesk Team`
 
     window.ddSubmitTargetedAnnouncement = function(e) {
       e.preventDefault();
-      if (typeof ddRequireCloudOnline === 'function' && !ddRequireCloudOnline('publish announcement to cloud')) return;
+      if (typeof ddRequireCloudOnline === 'function' && !ddRequireCloudOnline('publish announcement')) return;
       const title = (document.getElementById('dd-ann-title')?.value || '').trim();
       const message = (document.getElementById('dd-ann-msg')?.value || '').trim();
       const email = (document.getElementById('dd-ann-email')?.value || '').trim();
@@ -18791,7 +18898,7 @@ DarsDesk Team`
                   <input id="dd-ann-email" type="email" placeholder="Optional email address (e.g. teacher@example.com)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900" />
                 </div>
                 <button type="submit" class="w-full md:w-auto justify-self-end px-6 py-2.5 rounded-xl bg-[#002F6C] hover:bg-[#004799] text-[#FFD100] text-sm font-extrabold shadow-sm">
-                  Publish Announcement to Cloud
+                  Publish Announcement
                 </button>
               </div>
             </form>
@@ -18844,6 +18951,108 @@ DarsDesk Team`
           </div>
         </div>
       `;
+    };
+
+  
+    // =========================================================================
+    // DarsDesk v3.12: About Warning Toggle & Custom P&L Expense Headers
+    // =========================================================================
+    const DD_FIXED_EXPENSE_HEADERS = [
+      'Rent & Utilities',
+      'Water Bill',
+      'Electricity Bill',
+      'Building Rent',
+      'Stationery & Printing',
+      'Tea & Hospitality',
+      'Marketing & Ads',
+      'Maintenance',
+      'Test / Notes Sale',
+      'Other'
+    ];
+
+    window.ddGetAllExpenseCategories = function() {
+      const custom = Array.isArray(state.customExpenseCategories) ? state.customExpenseCategories : [];
+      const seen = new Set();
+      const out = [];
+      [...DD_FIXED_EXPENSE_HEADERS, ...custom].forEach(c => {
+        const clean = String(c || '').trim();
+        if (clean && !seen.has(clean.toLowerCase())) {
+          seen.add(clean.toLowerCase());
+          out.push(clean);
+        }
+      });
+      return out;
+    };
+
+    window.ddOpenExpenseHeadersModal = function() {
+      const custom = Array.isArray(state.customExpenseCategories) ? state.customExpenseCategories : [];
+      openModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div>
+              <h3 class="font-extrabold text-slate-900 text-base">Manage Profit &amp; Loss Expense Headers</h3>
+              <p class="text-xs text-slate-500">Add custom daily headers (e.g., Generator Bill, Curtain / Parda, Bulb / Wiring).</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1 text-lg leading-none">✕</button>
+          </div>
+          <form onsubmit="ddAddCustomExpenseHeader(event)" class="flex gap-2">
+            <input id="dd-new-exp-header" type="text" required placeholder="e.g., Generator Bill" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#004799] hover:bg-[#003575] text-white text-xs font-extrabold">+ Add Header</button>
+          </form>
+          <div class="space-y-2 max-h-56 overflow-y-auto">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Fixed Headers</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${DD_FIXED_EXPENSE_HEADERS.map(h => `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold">${escapeHtml(h)}</span>`).join('')}
+            </div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 pt-2">Your Custom Headers (${custom.length})</div>
+            ${custom.length === 0 ? `<div class="text-xs text-slate-400 italic">No custom headers added yet.</div>` : `
+              <div class="space-y-1.5">
+                ${custom.map((h, i) => `
+                  <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-blue-50/70 border border-blue-200">
+                    <span class="text-xs font-bold text-slate-900">${escapeHtml(h)}</span>
+                    <button type="button" onclick="ddDeleteCustomExpenseHeader(${i})" class="text-xs font-bold text-rose-600 hover:text-rose-800">Delete</button>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `);
+    };
+
+    window.ddAddCustomExpenseHeader = function(e) {
+      if (e) e.preventDefault();
+      const inp = document.getElementById('dd-new-exp-header');
+      const val = (inp?.value || '').trim();
+      if (!val) return;
+      if (!Array.isArray(state.customExpenseCategories)) state.customExpenseCategories = [];
+      const exists = ddGetAllExpenseCategories().some(c => c.toLowerCase() === val.toLowerCase());
+      if (exists) {
+        showToast('This header already exists.', 'error');
+        return;
+      }
+      state.customExpenseCategories.push(val);
+      if (typeof saveState === 'function') saveState(true, true);
+      ddOpenExpenseHeadersModal();
+      render();
+      showToast(`Header "${val}" added!`);
+    };
+
+    window.ddDeleteCustomExpenseHeader = function(idx) {
+      if (!Array.isArray(state.customExpenseCategories)) return;
+      const removed = state.customExpenseCategories.splice(idx, 1)[0];
+      if (typeof saveState === 'function') saveState(true, true);
+      ddOpenExpenseHeadersModal();
+      render();
+      showToast(`Header "${removed || ''}" removed.`);
+    };
+
+    window.ddToggleAboutPortalWarning = function() {
+      const s = ensureSiteSettings();
+      s.showAboutPortalWarning = (s.showAboutPortalWarning === false) ? true : false;
+      if (typeof saveState === 'function') saveState(true, true);
+      render();
+      showToast(s.showAboutPortalWarning ? 'About Portal policy warning turned ON.' : 'About Portal policy warning hidden.');
     };
 
   </script>
