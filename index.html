@@ -8812,7 +8812,7 @@
               </div>
               <div>
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 border" style="background: ${cTheme.badgeBg}; color: ${cTheme.accentText}; border-color: ${cTheme.borderHex};">
-                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v3.12 • LIVE CLOUD SYNC
+                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> CREATOR ADMIN PANEL • v3.1.15 • LIVE CLOUD SYNC
                 </div>
                 <h2 class="text-xl font-extrabold" style="color: ${cTheme.accentText};">${escapeHtml(cCfg.brandTitle || 'Creator Master Control Center')}</h2>
                 <p class="text-xs text-zinc-300 mt-0.5">${escapeHtml(cCfg.brandSubtitle || 'Manage institute portals, Admin usernames/passwords, instant locks, and countdown block timers.')}</p>
@@ -10451,6 +10451,7 @@
               </div>
               <div class="flex flex-wrap gap-2">
                 <button onclick="openVerifyIdCardQrModal()" class="saas-3d-btn px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-amber-300 text-xs font-extrabold flex items-center gap-1.5">🪪 Verify ID Card QR</button>
+                <button type="button" onclick="ddOpenQuickMonthlySalaryModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm">⚡ Quick Full-Month Salary</button>
                 <button onclick="downloadAllTeacherPinsPDF()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5">📄 All PINs PDF</button>
                 <button onclick="openAdminTeacherQRModal()" class="px-3.5 py-2 rounded-xl bg-[#FFD100] hover:bg-amber-400 text-[#0A1630] text-xs font-extrabold flex items-center gap-1.5">
                   <i data-lucide="qr-code" class="w-4 h-4"></i> Scan QR
@@ -10519,6 +10520,7 @@
                           <td class="px-4 py-3 text-xs text-slate-700">
                             <div class="font-bold text-[#002F6C]">${formatTime12h(tch.scheduledTime || '08:00')} → ${formatTime12h(tch.scheduledEndTime || '14:00')} • ${formatPKR(tch.baseSalary || 0)}</div>
                             <div class="text-[11px] text-amber-700 font-semibold">${Number(tch.latesPerLeave) === 0 ? 'Late Rule: OFF (0)' : `${Number(tch.latesPerLeave ?? 3)} Lates = 1 Absent`} • ${formatPKR(tch.deductionPerLeave ?? 1500)}/abs</div>
+                            ${(typeof ddRenderTeacherCardSalaryBadgesHtml === 'function') ? ddRenderTeacherCardSalaryBadgesHtml(tch) : ''}
                           </td>
                           <td class="px-4 py-3 text-xs">
                             <div class="font-mono font-bold text-[#004799]">Login: ${pin}</div>
@@ -10530,6 +10532,7 @@
                               <button onclick="openChangeTeacherPinModal('${tch.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold">🔑 Change PIN</button>
                               <button onclick="sendTeacherPinWhatsApp('${tch.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">📲 WhatsApp PIN</button>
                               <button onclick="openTeacherQRCardModal('${tch.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1"><i data-lucide="qr-code" class="w-3.5 h-3.5"></i> QR Card</button>
+                              <button type="button" onclick="ddOpenTeacherSalaryManagerModal('${tch.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold">💰 Paid / Unpaid</button>
                               <button onclick="openTeacherSalarySlipModal('${tch.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-[#004799] border border-indigo-200 text-xs font-bold flex items-center gap-1"><i data-lucide="file-text" class="w-3.5 h-3.5"></i> Salary Slip</button>
                               <button onclick="openEditTeacherPolicyModal('${tch.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">Policy</button>
                               <button onclick="openAdminManualAttendanceModal('${tch.id}')" class="px-2.5 py-1.5 rounded-lg bg-[#FFD100]/25 hover:bg-[#FFD100]/40 text-[#0A1630] border border-[#FFD100] text-xs font-bold">Attendance / Timing</button>
@@ -13651,6 +13654,7 @@
               </button>
             </div>
           </div>
+          ${(typeof ddRenderTeacherMonthlySummariesHtml === 'function') ? ddRenderTeacherMonthlySummariesHtml(teacher) : ''}
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
               <div class="text-xs font-medium text-slate-500">Gross Base Salary (Current Month)</div>
@@ -19055,6 +19059,473 @@ DarsDesk Team`
       showToast(s.showAboutPortalWarning ? 'About Portal policy warning turned ON.' : 'About Portal policy warning hidden.');
     };
 
+  
+    // =========================================================================
+    // =========================================================================
+    // DarsDesk v3.1.15: Quick Full-Month Salary, Bonus/Advance Cut & Paid/Unpaid Manager
+    // (Early Leave cash deduction strictly locked to 0 / OFF)
+    // =========================================================================
+    window.ddCalcMonthlyTeacherSalary = function(baseSalary, workingDays, lateDays, absentDays, latesPerLeave, dedPerLeave, bonusAmt, advanceCutAmt, cutAdvance) {
+      const base = Math.max(0, Number(baseSalary) || 0);
+      const wDays = Math.max(1, Math.floor(Number(workingDays) || 26));
+      const lDays = Math.max(0, Math.floor(Number(lateDays) || 0));
+      const aDays = Math.max(0, Math.floor(Number(absentDays) || 0));
+      const rule = Math.max(0, Math.floor(Number(latesPerLeave) ?? 3));
+      const extraLeaves = rule > 0 ? Math.floor(lDays / rule) : 0;
+      const effLeaves = aDays + extraLeaves;
+      const fallbackPerDay = Math.round(base / wDays);
+      const leaveRate = (dedPerLeave !== undefined && dedPerLeave !== null && Number(dedPerLeave) >= 0 && dedPerLeave !== '')
+        ? Number(dedPerLeave)
+        : fallbackPerDay;
+      const earlyLeaveDed = 0; // Strictly OFF
+      const leaveDed = Math.round(effLeaves * leaveRate);
+      const bonus = Math.max(0, Number(bonusAmt) || 0);
+      const shouldCutAdv = cutAdvance === undefined ? true : Boolean(cutAdvance);
+      const advCut = shouldCutAdv ? Math.max(0, Number(advanceCutAmt) || 0) : 0;
+      const totalDed = leaveDed + advCut + earlyLeaveDed;
+      const net = Math.max(0, base + bonus - totalDed);
+      const presentDays = Math.max(0, wDays - aDays);
+      return {
+        baseSalary: base,
+        workingDays: wDays,
+        presentDays,
+        lateDays: lDays,
+        absentDays: aDays,
+        latesPerLeave: rule,
+        extraAbsentsFromLates: extraLeaves,
+        effectiveLeaves: effLeaves,
+        deductionPerLeave: leaveRate,
+        earlyLeaveDed: 0,
+        leaveDed,
+        bonus,
+        advanceCut: advCut,
+        totalDed,
+        net
+      };
+    };
+
+    window.ddRenderTeacherCardSalaryBadgesHtml = function(tch) {
+      const ledger = Array.isArray(tch.salaryLedger) ? tch.salaryLedger : [];
+      const unpaidRows = ledger.filter(r => r && r.status !== 'Paid');
+      const unpaidCount = unpaidRows.length;
+      const unpaidTotal = unpaidRows.reduce((s, r) => s + (Number(r.net) || 0), 0);
+      const advBal = Math.max(0, Number(tch.advanceBalance) || 0);
+      const latest = ledger[0] || null;
+      return `
+        <div class="flex flex-wrap items-center gap-1.5 mt-1">
+          ${unpaidCount > 0
+            ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold">${unpaidCount} Month${unpaidCount > 1 ? 's' : ''} Unpaid (${formatPKR(unpaidTotal)})</span>`
+            : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">${ledger.length > 0 ? 'All Months Paid' : 'No Slips Yet'}</span>`
+          }
+          ${advBal > 0 ? `<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-extrabold">Advance: ${formatPKR(advBal)}</span>` : ''}
+          ${latest ? `<button type="button" onclick="ddToggleTeacherSalaryPaid('${escapeHtml(tch.id)}', '${escapeHtml(latest.month)}')" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${latest.status === 'Paid' ? 'bg-white border-emerald-300 text-emerald-700 hover:bg-rose-50 hover:text-rose-700' : 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700'}">${latest.status === 'Paid' ? `Mark ${latest.month} Unpaid` : `Mark ${latest.month} Paid`}</button>` : ''}
+        </div>
+      `;
+    };
+
+    window.ddToggleTeacherSalaryPaid = function(teacherId, month) {
+      if (typeof ddRequireCloudOnline === 'function' && !ddRequireCloudOnline('update salary payment status')) return;
+      const tch = (state.teachers || []).find(t => t.id === teacherId);
+      if (!tch || !Array.isArray(tch.salaryLedger)) return;
+      const rec = tch.salaryLedger.find(r => r && r.month === month);
+      if (!rec) return;
+      const nowPaid = rec.status !== 'Paid';
+      rec.status = nowPaid ? 'Paid' : 'Unpaid';
+      rec.paid = nowPaid ? (Number(rec.net) || 0) : 0;
+      if (nowPaid) rec.paidAt = Date.now(); else delete rec.paidAt;
+      if (typeof saveState === 'function') saveState(true, true);
+      render();
+      showToast(`${tch.name} (${month}) marked as ${rec.status.toUpperCase()}!`);
+      const mgr = document.getElementById('dd-salary-mgr-tid');
+      if (mgr && mgr.value === teacherId) ddOpenTeacherSalaryManagerModal(teacherId);
+    };
+
+    window.ddOpenTeacherSalaryManagerModal = function(teacherId) {
+      const tch = (state.teachers || []).find(t => t.id === teacherId);
+      if (!tch) return;
+      const ledger = Array.isArray(tch.salaryLedger) ? tch.salaryLedger : [];
+      const advBal = Math.max(0, Number(tch.advanceBalance) || 0);
+      openModal(`
+        <div class="p-5 sm:p-6 space-y-4 max-h-[88vh] overflow-y-auto">
+          <input type="hidden" id="dd-salary-mgr-tid" value="${escapeHtml(tch.id)}" />
+          <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+            <div>
+              <h3 class="font-extrabold text-slate-900 text-base">💰 Salary Status &amp; Advance — ${escapeHtml(tch.name)}</h3>
+              <p class="text-xs text-slate-500">Toggle Paid / Unpaid for any month, track Advance / Bonus Balance, or print salary slips. Early Leave Deduction is <b>OFF (Rs 0)</b>.</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1 text-lg leading-none">✕</button>
+          </div>
+
+          <form onsubmit="ddSaveTeacherAdvanceBalance(event, '${escapeHtml(tch.id)}')" class="p-3.5 rounded-xl bg-purple-50 border border-purple-200 flex flex-wrap items-end gap-3">
+            <div class="flex-1 min-w-[180px]">
+              <label class="block text-[11px] font-bold text-purple-900 mb-1">Pending Advance / Extra Salary Taken (PKR)</label>
+              <input id="dd-tch-adv-bal" type="number" min="0" value="${advBal}" class="w-full px-3 py-2 rounded-xl border border-purple-300 text-xs font-mono font-bold bg-white" />
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-extrabold">Update Advance</button>
+            <button type="button" onclick="closeModal(); ddOpenQuickMonthlySalaryModal();" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">⚡ Add Month Salary</button>
+          </form>
+
+          ${ledger.length === 0 ? `
+            <div class="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">
+              No monthly salary records yet. Click <strong>⚡ Add Month Salary</strong> above to generate one.
+            </div>
+          ` : `
+            <div class="space-y-2.5">
+              ${ledger.map(r => {
+                const isPaid = r.status === 'Paid';
+                return `
+                  <div class="p-4 rounded-xl border ${isPaid ? 'bg-emerald-50/40 border-emerald-200' : 'bg-rose-50/40 border-rose-200'} flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="font-extrabold text-sm text-slate-900">${escapeHtml(r.month)}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${isPaid ? 'PAID' : 'UNPAID'}</span>
+                      </div>
+                      <div class="text-[11px] text-slate-600 mt-1">
+                        Base: <strong>${formatPKR(r.baseSalary || 0)}</strong>
+                        ${Number(r.bonus) > 0 ? ` • Bonus: <strong class="text-emerald-700">+${formatPKR(r.bonus)}</strong>` : ''}
+                        ${Number(r.advanceCut) > 0 ? ` • Adv Cut: <strong class="text-purple-700">-${formatPKR(r.advanceCut)}</strong>` : ''}
+                        • Ded: <strong class="text-rose-700">-${formatPKR(r.totalDed || 0)}</strong>
+                        • Net: <strong class="text-emerald-900">${formatPKR(r.net || 0)}</strong>
+                      </div>
+                      ${r.isMonthlySummary ? `<div class="text-[10px] text-slate-500 mt-0.5">Working: ${r.workingDays} | Present: ${r.presentDays} | Late: ${r.lateDays} | Absent: ${r.absentDays} | Rule: ${r.latesPerLeave > 0 ? r.latesPerLeave + ' Lates = 1 Leave' : 'OFF'} | Early Leave Ded: OFF</div>` : ''}
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                      <button type="button" onclick="ddToggleTeacherSalaryPaid('${escapeHtml(tch.id)}', '${escapeHtml(r.month)}')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold ${isPaid ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
+                        ${isPaid ? 'Mark Unpaid' : 'Mark Paid'}
+                      </button>
+                      ${r.isMonthlySummary ? `<button type="button" onclick="ddPrintMonthlySummarySlip('${escapeHtml(tch.id)}', '${escapeHtml(r.month)}')" class="px-3 py-2 rounded-xl bg-[#002F6C] hover:bg-[#004799] text-[#FFD100] text-xs font-extrabold">🖨️ Slip</button>` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `);
+    };
+
+    window.ddSaveTeacherAdvanceBalance = function(e, teacherId) {
+      if (e) e.preventDefault();
+      if (typeof ddRequireCloudOnline === 'function' && !ddRequireCloudOnline('update teacher advance balance')) return;
+      const tch = (state.teachers || []).find(t => t.id === teacherId);
+      if (!tch) return;
+      tch.advanceBalance = Math.max(0, Number(document.getElementById('dd-tch-adv-bal')?.value) || 0);
+      if (typeof saveState === 'function') saveState(true, true);
+      render();
+      showToast(`Advance balance updated to ${formatPKR(tch.advanceBalance)}.`);
+      ddOpenTeacherSalaryManagerModal(teacherId);
+    };
+
+    window.ddOpenQuickMonthlySalaryModal = function(preselectedMonth) {
+      const teachers = Array.isArray(state.teachers) ? state.teachers : [];
+      if (teachers.length === 0) {
+        showToast('Please add at least one teacher first.', 'error');
+        return;
+      }
+      const now = new Date();
+      const defMonth = preselectedMonth || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const siteCfg = (typeof getSiteSettings === 'function') ? getSiteSettings() : {};
+      const defWorkingDays = 26;
+
+      openModal(`
+        <form onsubmit="ddSaveQuickMonthlySalaries(event)" class="p-5 sm:p-6 space-y-4 max-h-[88vh] overflow-y-auto">
+          <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+            <div>
+              <h3 class="font-extrabold text-slate-900 text-base">⚡ Quick Full-Month Teacher Salary Summary</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Select Month, edit Salary / Late Days / Absent Days / Bonus / Advance Cut (choose whether to cut Advance!). <b>Early Leave Deduction is strictly OFF (Rs 0).</b> No fake day-by-day rows.</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1 text-lg leading-none">✕</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-indigo-50/70 p-3.5 rounded-2xl border border-indigo-200">
+            <div>
+              <label class="block text-[11px] font-bold text-indigo-950 mb-1">1. Salary Month</label>
+              <input id="qms-month" type="month" value="${escapeHtml(defMonth)}" required class="w-full px-3 py-2 rounded-xl border border-indigo-300 text-xs font-mono font-bold bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-indigo-950 mb-1">2. Working Days (excl. Sundays/Holidays)</label>
+              <input id="qms-working-days" type="number" min="1" max="31" value="${defWorkingDays}" oninput="ddRecalcQuickMonthlyRows()" class="w-full px-3 py-2 rounded-xl border border-indigo-300 text-xs font-mono font-bold bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-indigo-950 mb-1">3. Salary Status</label>
+              <select id="qms-status" class="w-full px-3 py-2 rounded-xl border border-indigo-300 text-xs font-bold bg-white">
+                <option value="Unpaid">Unpaid</option>
+                <option value="Paid">Paid</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+            <table class="w-full text-[11px] text-left min-w-[920px]">
+              <thead class="bg-slate-100 text-slate-700 font-extrabold border-b border-slate-200">
+                <tr>
+                  <th class="p-2 text-center">Incl.</th>
+                  <th class="p-2">Teacher</th>
+                  <th class="p-2 text-center">Base Salary</th>
+                  <th class="p-2 text-center">Late Rule<br><span class="font-normal">(0=OFF)</span></th>
+                  <th class="p-2 text-center">Late Days</th>
+                  <th class="p-2 text-center">Absent</th>
+                  <th class="p-2 text-center">Bonus (+)</th>
+                  <th class="p-2 text-center">Adv. Cut (−)<br><span class="font-normal">Cut?</span></th>
+                  <th class="p-2 text-right">Ded.</th>
+                  <th class="p-2 text-right">Net Payable</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${teachers.map((t, idx) => {
+                  const base = Number(t.baseSalary) || 0;
+                  const adv = Math.max(0, Number(t.advanceBalance) || 0);
+                  const lRule = (t.latesPerLeave !== undefined && t.latesPerLeave !== null) ? Number(t.latesPerLeave) : Number(siteCfg.defaultLatesPerLeave ?? 3);
+                  const dPerLeave = (t.deductionPerLeave !== undefined && t.deductionPerLeave !== null) ? Number(t.deductionPerLeave) : '';
+                  return `
+                    <tr class="hover:bg-slate-50" data-qms-idx="${idx}" data-tid="${escapeHtml(t.id)}" data-ded-per-leave="${dPerLeave}">
+                      <td class="p-2 text-center"><input id="qms-incl-${idx}" type="checkbox" checked class="w-4 h-4 accent-indigo-600" /></td>
+                      <td class="p-2">
+                        <div class="font-extrabold text-slate-900">${escapeHtml(t.name)}</div>
+                        <div class="text-[10px] text-slate-500">${escapeHtml(t.id)}${adv > 0 ? ` • Adv Bal: ${formatPKR(adv)}` : ''}</div>
+                      </td>
+                      <td class="p-2 text-center"><input id="qms-base-${idx}" type="number" min="0" value="${base}" oninput="ddRecalcQuickMonthlyRows()" class="w-20 px-1.5 py-1 rounded-lg border border-slate-300 text-right font-mono font-bold bg-white" /></td>
+                      <td class="p-2 text-center"><input id="qms-rule-${idx}" type="number" min="0" max="31" value="${lRule}" oninput="ddRecalcQuickMonthlyRows()" class="w-12 px-1.5 py-1 rounded-lg border border-slate-300 text-center font-mono font-bold bg-white" /></td>
+                      <td class="p-2 text-center"><input id="qms-late-${idx}" type="number" min="0" max="31" value="0" oninput="ddRecalcQuickMonthlyRows()" class="w-12 px-1.5 py-1 rounded-lg border border-amber-300 text-center font-mono font-bold bg-amber-50/60" /></td>
+                      <td class="p-2 text-center"><input id="qms-abs-${idx}" type="number" min="0" max="31" value="0" oninput="ddRecalcQuickMonthlyRows()" class="w-12 px-1.5 py-1 rounded-lg border border-rose-300 text-center font-mono font-bold bg-rose-50/60" /></td>
+                      <td class="p-2 text-center"><input id="qms-bonus-${idx}" type="number" min="0" value="0" oninput="ddRecalcQuickMonthlyRows()" class="w-16 px-1.5 py-1 rounded-lg border border-emerald-300 text-right font-mono font-bold bg-emerald-50/60" /></td>
+                      <td class="p-2 text-center">
+                        <div class="inline-flex items-center gap-1">
+                          <input id="qms-adv-chk-${idx}" type="checkbox" ${adv > 0 ? 'checked' : ''} onchange="ddRecalcQuickMonthlyRows()" class="w-3.5 h-3.5 accent-purple-600" />
+                          <input id="qms-adv-${idx}" type="number" min="0" value="${adv}" oninput="ddRecalcQuickMonthlyRows()" class="w-16 px-1.5 py-1 rounded-lg border border-purple-300 text-right font-mono font-bold bg-purple-50/60" />
+                        </div>
+                      </td>
+                      <td class="p-2 text-right font-mono font-bold text-rose-700" id="qms-ded-${idx}">Rs 0</td>
+                      <td class="p-2 text-right font-mono font-extrabold text-emerald-800" id="qms-net-${idx}">${formatPKR(base)}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+            <div class="text-[11px] text-slate-500">Uncheck <b>Cut?</b> if you do NOT want to deduct a teacher's Advance this month.</div>
+            <div class="flex gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Cancel</button>
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm">Save Monthly Summaries &amp; Slips</button>
+            </div>
+          </div>
+        </form>
+      `);
+      ddRecalcQuickMonthlyRows();
+    };
+
+    window.ddRecalcQuickMonthlyRows = function() {
+      const wDays = Math.max(1, Number(document.getElementById('qms-working-days')?.value || 26));
+      document.querySelectorAll('tr[data-qms-idx]').forEach(tr => {
+        const idx = tr.getAttribute('data-qms-idx');
+        const base = Number(document.getElementById(`qms-base-${idx}`)?.value || 0);
+        const dPerLeaveRaw = tr.getAttribute('data-ded-per-leave');
+        const dPerLeave = (dPerLeaveRaw !== '' && dPerLeaveRaw !== null) ? Number(dPerLeaveRaw) : '';
+        const lRule = Number(document.getElementById(`qms-rule-${idx}`)?.value ?? 3);
+        const lDays = Number(document.getElementById(`qms-late-${idx}`)?.value || 0);
+        const aDays = Number(document.getElementById(`qms-abs-${idx}`)?.value || 0);
+        const bonus = Number(document.getElementById(`qms-bonus-${idx}`)?.value || 0);
+        const advChk = Boolean(document.getElementById(`qms-adv-chk-${idx}`)?.checked);
+        const advAmt = Number(document.getElementById(`qms-adv-${idx}`)?.value || 0);
+        const calc = ddCalcMonthlyTeacherSalary(base, wDays, lDays, aDays, lRule, dPerLeave, bonus, advAmt, advChk);
+        const dedEl = document.getElementById(`qms-ded-${idx}`);
+        const netEl = document.getElementById(`qms-net-${idx}`);
+        if (dedEl) dedEl.textContent = calc.totalDed > 0 ? `- ${formatPKR(calc.totalDed)}` : 'Rs 0';
+        if (netEl) netEl.textContent = formatPKR(calc.net);
+      });
+    };
+
+    window.ddSaveQuickMonthlySalaries = function(e) {
+      if (e) e.preventDefault();
+      if (typeof ddRequireCloudOnline === 'function' && !ddRequireCloudOnline('save monthly teacher salaries')) return;
+      const month = (document.getElementById('qms-month')?.value || '').trim();
+      const wDays = Math.max(1, Number(document.getElementById('qms-working-days')?.value || 26));
+      const status = document.getElementById('qms-status')?.value || 'Unpaid';
+      if (!month) { showToast('Please select a salary month.', 'error'); return; }
+
+      let updatedCount = 0;
+      document.querySelectorAll('tr[data-qms-idx]').forEach(tr => {
+        const idx = tr.getAttribute('data-qms-idx');
+        if (!document.getElementById(`qms-incl-${idx}`)?.checked) return;
+        const tid = tr.getAttribute('data-tid');
+        const tch = (state.teachers || []).find(t => t.id === tid);
+        if (!tch) return;
+        const base = Number(document.getElementById(`qms-base-${idx}`)?.value || tch.baseSalary || 0);
+        const dPerLeaveRaw = tr.getAttribute('data-ded-per-leave');
+        const dPerLeave = (dPerLeaveRaw !== '' && dPerLeaveRaw !== null) ? Number(dPerLeaveRaw) : '';
+        const lRule = Number(document.getElementById(`qms-rule-${idx}`)?.value ?? 3);
+        const lDays = Number(document.getElementById(`qms-late-${idx}`)?.value || 0);
+        const aDays = Number(document.getElementById(`qms-abs-${idx}`)?.value || 0);
+        const bonus = Number(document.getElementById(`qms-bonus-${idx}`)?.value || 0);
+        const advChk = Boolean(document.getElementById(`qms-adv-chk-${idx}`)?.checked);
+        const advAmt = Number(document.getElementById(`qms-adv-${idx}`)?.value || 0);
+        const calc = ddCalcMonthlyTeacherSalary(base, wDays, lDays, aDays, lRule, dPerLeave, bonus, advAmt, advChk);
+
+        if (advChk && calc.advanceCut > 0 && Number(tch.advanceBalance) > 0) {
+          tch.advanceBalance = Math.max(0, Number(tch.advanceBalance) - calc.advanceCut);
+        }
+        if (!Array.isArray(tch.salaryLedger)) tch.salaryLedger = [];
+        const existingIdx = tch.salaryLedger.findIndex(r => r && r.month === month);
+        const entry = {
+          month,
+          baseSalary: calc.baseSalary,
+          bonus: calc.bonus,
+          advanceCut: calc.advanceCut,
+          leaveDed: calc.leaveDed,
+          earlyLeaveDed: 0,
+          totalDed: calc.totalDed,
+          net: calc.net,
+          paid: status === 'Paid' ? calc.net : 0,
+          status,
+          isMonthlySummary: true,
+          workingDays: calc.workingDays,
+          presentDays: calc.presentDays,
+          lateDays: calc.lateDays,
+          absentDays: calc.absentDays,
+          latesPerLeave: calc.latesPerLeave,
+          extraAbsentsFromLates: calc.extraAbsentsFromLates,
+          effectiveLeaves: calc.effectiveLeaves,
+          deductionPerLeave: calc.deductionPerLeave,
+          generatedAt: Date.now(),
+          createdAt: Date.now(),
+          ...(status === 'Paid' ? { paidAt: Date.now() } : {})
+        };
+        if (existingIdx >= 0) tch.salaryLedger[existingIdx] = entry;
+        else tch.salaryLedger.unshift(entry);
+        updatedCount++;
+      });
+
+      if (updatedCount === 0) { showToast('No teachers selected.', 'error'); return; }
+      if (typeof saveState === 'function') saveState(true, true);
+      closeModal();
+      render();
+      showToast(`Saved ${updatedCount} monthly salary ${updatedCount === 1 ? 'summary' : 'summaries'} (${status}) for ${month}!`);
+    };
+
+    window.ddRenderTeacherMonthlySummariesHtml = function(teacher) {
+      const summaries = (teacher.salaryLedger || []).filter(r => r && r.isMonthlySummary);
+      if (summaries.length === 0) return '';
+      return `
+        <div class="bg-white rounded-2xl border-2 border-indigo-200 p-5 shadow-sm space-y-3">
+          <div>
+            <h4 class="font-extrabold text-indigo-950 text-sm">Monthly Attendance &amp; Salary Summary</h4>
+            <p class="text-[11px] text-slate-500">Clean month-wise summary (Early Leave Deduction: OFF • Rs 0).</p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${summaries.map(r => {
+              const isPaid = r.status === 'Paid';
+              return `
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <div class="font-extrabold text-slate-900 text-sm">${escapeHtml(r.month)}</div>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${isPaid ? 'PAID' : 'UNPAID'}</span>
+                  </div>
+                  <div class="grid grid-cols-4 gap-2 text-center text-[11px]">
+                    <div class="p-2 rounded-lg bg-white border border-slate-200"><div class="text-slate-500">Working</div><div class="font-extrabold text-slate-900">${r.workingDays}</div></div>
+                    <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200"><div class="text-emerald-700">Present</div><div class="font-extrabold text-emerald-800">${r.presentDays}</div></div>
+                    <div class="p-2 rounded-lg bg-amber-50 border border-amber-200"><div class="text-amber-700">Late</div><div class="font-extrabold text-amber-800">${r.lateDays}</div></div>
+                    <div class="p-2 rounded-lg bg-rose-50 border border-rose-200"><div class="text-rose-700">Absent</div><div class="font-extrabold text-rose-800">${r.absentDays}</div></div>
+                  </div>
+                  <div class="text-[11px] text-slate-600 flex flex-wrap justify-between gap-1 pt-1 border-t border-slate-200">
+                    <span>Rule: <strong>${r.latesPerLeave > 0 ? `${r.latesPerLeave} Lates = 1 Leave (${r.extraAbsentsFromLates} extra)` : 'Late Rule OFF'}</strong></span>
+                    <span>Ded: <strong class="text-rose-700">- ${formatPKR(r.totalDed || 0)}</strong></span>
+                  </div>
+                  ${(Number(r.bonus) > 0 || Number(r.advanceCut) > 0) ? `
+                    <div class="text-[10px] text-slate-600 flex justify-between">
+                      <span>Bonus: <strong class="text-emerald-700">+${formatPKR(r.bonus || 0)}</strong></span>
+                      <span>Advance Cut: <strong class="text-purple-700">-${formatPKR(r.advanceCut || 0)}</strong></span>
+                    </div>
+                  ` : ''}
+                  <div class="flex items-center justify-between pt-1">
+                    <div class="text-xs font-extrabold text-emerald-800">Net: ${formatPKR(r.net || 0)}</div>
+                    <button type="button" onclick="ddPrintMonthlySummarySlip('${escapeHtml(teacher.id)}', '${escapeHtml(r.month)}')" class="px-3 py-1.5 rounded-lg bg-[#002F6C] hover:bg-[#004799] text-[#FFD100] text-[11px] font-extrabold">
+                      🖨️ Print Salary Slip
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    };
+
+    window.ddPrintMonthlySummarySlip = function(teacherId, month) {
+      const tch = (state.teachers || []).find(t => t.id === teacherId);
+      if (!tch) return;
+      const rec = (tch.salaryLedger || []).find(r => r && r.month === month && r.isMonthlySummary);
+      if (!rec) { showToast('Monthly summary not found.', 'error'); return; }
+      const s = (typeof getSiteSettings === 'function') ? getSiteSettings() : {};
+      const isPaid = rec.status === 'Paid';
+      const slipHtml = `
+        <div style="max-width:720px;margin:0 auto;padding:28px;border:2px solid #002F6C;border-radius:16px;font-family:Arial,sans-serif;color:#0f172a;">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #002F6C;padding-bottom:14px;margin-bottom:18px;">
+            <div>
+              <div style="font-size:20px;font-weight:800;color:#002F6C;">${escapeHtml(s.academyName || 'DarsDesk Institute')}</div>
+              <div style="font-size:12px;color:#475569;">${escapeHtml(s.academyAddress || '')} ${s.academyPhone ? '• ' + escapeHtml(s.academyPhone) : ''}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:13px;font-weight:800;background:${isPaid ? '#059669' : '#e11d48'};color:#ffffff;padding:4px 12px;border-radius:8px;display:inline-block;">${isPaid ? 'PAID' : 'UNPAID'} • SALARY SLIP</div>
+              <div style="font-size:12px;font-weight:700;margin-top:4px;">Month: ${escapeHtml(rec.month)}</div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;margin-bottom:16px;">
+            <div><strong>Teacher Name:</strong> ${escapeHtml(tch.name)}</div>
+            <div><strong>Teacher ID:</strong> ${escapeHtml(tch.id)}</div>
+            <div><strong>Phone:</strong> ${escapeHtml(tch.phone || '-')}</div>
+            <div><strong>Early Leave Deduction:</strong> OFF (Rs 0)</div>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px;">
+            <thead>
+              <tr style="background:#f1f5f9;">
+                <th style="border:1px solid #cbd5e1;padding:8px;text-align:center;">Working Days</th>
+                <th style="border:1px solid #cbd5e1;padding:8px;text-align:center;">Present Days</th>
+                <th style="border:1px solid #cbd5e1;padding:8px;text-align:center;">Late Days</th>
+                <th style="border:1px solid #cbd5e1;padding:8px;text-align:center;">Absent Days</th>
+                <th style="border:1px solid #cbd5e1;padding:8px;text-align:center;">Extra Leave (Lates)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;font-weight:700;">${rec.workingDays}</td>
+                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;font-weight:700;color:#047857;">${rec.presentDays}</td>
+                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;font-weight:700;color:#b45309;">${rec.lateDays}</td>
+                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;font-weight:700;color:#be123c;">${rec.absentDays}</td>
+                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;font-weight:700;">${rec.extraAbsentsFromLates || 0}</td>
+              </tr>
+            </tbody>
+          </table>
+          <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:22px;">
+            <tr>
+              <td style="padding:8px;border-bottom:1px solid #e2e8f0;">Gross Base Salary</td>
+              <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${formatPKR(rec.baseSalary)}</td>
+            </tr>
+            ${Number(rec.bonus) > 0 ? `<tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;">Bonus / Extra (+)</td><td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;color:#047857;">+ ${formatPKR(rec.bonus)}</td></tr>` : ''}
+            <tr>
+              <td style="padding:8px;border-bottom:1px solid #e2e8f0;">Leave / Late Deduction (${rec.effectiveLeaves || 0} leave${(rec.effectiveLeaves||0)===1?'':'s'} × ${formatPKR(rec.deductionPerLeave || 0)} | Rule: ${rec.latesPerLeave > 0 ? rec.latesPerLeave + ' Lates = 1 Leave' : 'OFF'})</td>
+              <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;color:#be123c;">- ${formatPKR(rec.leaveDed !== undefined ? rec.leaveDed : (rec.totalDed || 0))}</td>
+            </tr>
+            ${Number(rec.advanceCut) > 0 ? `<tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;">Advance / Loan Cut (−)</td><td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;color:#7e22ce;">- ${formatPKR(rec.advanceCut)}</td></tr>` : ''}
+            <tr style="background:#ecfdf5;">
+              <td style="padding:10px;font-weight:800;font-size:15px;color:#065f46;">Net Payable Salary</td>
+              <td style="padding:10px;text-align:right;font-weight:800;font-size:16px;color:#065f46;">${formatPKR(rec.net || 0)}</td>
+            </tr>
+          </table>
+          <div style="display:flex;justify-content:space-between;margin-top:34px;font-size:11px;color:#475569;">
+            <div style="border-top:1px solid #64748b;padding-top:6px;width:180px;text-align:center;">Teacher Signature</div>
+            <div style="border-top:1px solid #64748b;padding-top:6px;width:180px;text-align:center;">Admin / Principal Signature</div>
+          </div>
+        </div>
+      `;
+      if (typeof triggerInPagePrint === 'function') {
+        triggerInPagePrint(slipHtml, `Salary Slip - ${tch.name} - ${rec.month}`);
+      } else {
+        const w = window.open('', '_blank');
+        if (w) { w.document.write(slipHtml); w.document.close(); w.print(); }
+      }
+    };
   </script>
   <div id="print-root" class="hidden"></div>
 </body>
