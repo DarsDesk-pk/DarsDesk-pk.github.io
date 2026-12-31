@@ -2417,8 +2417,15 @@
       const entity = getCurrentEntity();
       const roleLabel = role === 'superadmin' ? 'Super Admin' : (role === 'admin' ? 'Institute Admin' : (role === 'teacher' ? 'Teacher' : 'Student'));
       showToast(`Signed in as ${entity.name} (${roleLabel})`);
-      if (role !== 'superadmin' && typeof ddMaybeShowPopupAnnouncement === 'function') {
-        setTimeout(() => { try { ddMaybeShowPopupAnnouncement(); } catch (e) {} }, 250);
+      if (role !== 'superadmin') {
+        try {
+          Object.keys(sessionStorage).forEach(k => {
+            if (k.startsWith('dd_gpop_seen_') || k.startsWith('dd_pop_seen_')) sessionStorage.removeItem(k);
+          });
+        } catch (e) {}
+        if (typeof ddMaybeShowPopupAnnouncement === 'function') {
+          setTimeout(() => { try { ddMaybeShowPopupAnnouncement(); } catch (e) {} }, 250);
+        }
       }
     }
 
